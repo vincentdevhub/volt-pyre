@@ -175,6 +175,7 @@
     color: #ecd6ff; font-size: 12px; font-weight: 700; letter-spacing: 0.14em;
     pointer-events: none; z-index: 15; display: none;
     box-shadow: 0 0 20px rgba(185, 103, 255, 0.35);
+    white-space: nowrap;
   }
   .pause-banner.show { display: block; }
 </style>
@@ -186,11 +187,11 @@
   <div class="hud-top">
     <div class="hud-group">
       <div class="bar-wrap">
-        <div class="bar-label"><span>HULL 护甲</span><span id="hpText">100/100</span></div>
+        <div class="bar-label"><span id="labelHull">HULL 护甲</span><span id="hpText">100/100</span></div>
         <div class="bar-track"><div id="hpBar" class="bar-fill bar-hp"></div></div>
       </div>
       <div class="bar-wrap">
-        <div class="bar-label"><span>FLUX 能量</span><span id="enText">100/100</span></div>
+        <div class="bar-label"><span id="labelFlux">FLUX 能量</span><span id="enText">100/100</span></div>
         <div class="bar-track"><div id="enBar" class="bar-fill bar-en"></div></div>
       </div>
     </div>
@@ -204,48 +205,29 @@
       <button id="btnPause" class="icon-btn" title="战术暂停 [SPACE]">战术暂停</button>
       <button id="btnMute" class="icon-btn" title="音效开关 [M]">音效:开</button>
       <button id="btnRestart" class="icon-btn" title="重新开始 [R]">重置</button>
+      <button id="btnLang" class="icon-btn" title="Switch Language / 切换语言">EN</button>
     </div>
   </div>
 
   <div id="pauseBanner" class="pause-banner">TACTICAL PAUSE // 战术冻结 — 悬停查看网格热电参数，点击任意技能直接解除并释放</div>
 
-  <div class="hud-bottom">
-    <span><b>WASD</b> 推进</span>
-    <span><b>左键</b> 电弧轨炮(导电)</span>
-    <span><b class="k-amber">右键/E</b> 热熔冲击(高热+击退)</span>
-    <span><b>SHIFT</b> 液氮闪避(铺设导电液)</span>
-    <span><b class="k-violet">SPACE</b> 战术暂停</span>
-    <span><b>R</b> 重置</span>
-  </div>
+  <div id="hudBottom" class="hud-bottom"></div>
 
   <!-- Title Overlay -->
   <div id="titleOverlay" class="overlay">
     <div class="modal">
-      <h1 class="title-glow">VOLT-PYRE // 电烬协议</h1>
-      <p class="subtitle">实时暂停制涌现物理战术 Roguelike。你的每一次攻击与位移都会永久改写战场热力与导电网格——敌我共享完全相同的物理法则。</p>
-      <div class="formula-grid">
-        <div class="formula-card">
-          <span class="tag tag-elec">⚡ 连锁导电 + 焦耳热</span><br>
-          <b>电弧</b>击中液氮池或金属导轨将瞬时连锁全网并麻痹目标，同时产生焦耳热。
-        </div>
-        <div class="formula-card">
-          <span class="tag tag-steam">💨 水热相变 = 蒸汽爆破</span><br>
-          <b>高温</b>与<b>液氮</b>在同一格相遇将瞬间气爆，释放剧烈冲击波并震碎裂墙。
-        </div>
-        <div class="formula-card">
-          <span class="tag tag-slam">💥 湿面滑行 + 动能重创</span><br>
-          液氮表面摩擦骤降，借热熔波或蒸汽将敌人/反应罐狠狠撞向墙壁或彼此！
-        </div>
-      </div>
-      <button id="btnStart" class="btn-primary">启动神经链路 // DEPLOY</button>
+      <h1 id="titleHeading" class="title-glow">VOLT-PYRE // 电烬协议</h1>
+      <p id="titleSubtitle" class="subtitle"></p>
+      <div id="formulaGrid" class="formula-grid"></div>
+      <button id="btnStart" class="btn-primary"></button>
     </div>
   </div>
 
   <!-- Upgrade Overlay -->
   <div id="upgradeOverlay" class="overlay hidden">
     <div class="modal">
-      <h2 class="title-glow" style="font-size:24px;">SECTOR CLEARED // 模组重构</h2>
-      <p class="subtitle">扇区净化完成，护甲已修复 +25。选择一项底层物理协议强化以进入下一扇区：</p>
+      <h2 id="upgradeHeading" class="title-glow" style="font-size:24px;"></h2>
+      <p id="upgradeSubtitle" class="subtitle"></p>
       <div id="upgradeGrid" class="upgrade-grid"></div>
     </div>
   </div>
@@ -253,14 +235,14 @@
   <!-- Game Over Overlay -->
   <div id="gameOverOverlay" class="overlay hidden">
     <div class="modal">
-      <h2 class="title-glow" style="font-size:26px;">SIGNAL LOST // 机体熔毁</h2>
-      <p class="subtitle" id="deathReason">护甲归零。环境热电反应记录已归档。</p>
+      <h2 id="gameOverHeading" class="title-glow" style="font-size:26px;"></h2>
+      <p class="subtitle" id="deathReason"></p>
       <div class="summary-row">
-        <div class="summary-box"><div class="k">最终得分</div><div class="v" id="finalScore">0</div></div>
-        <div class="summary-box"><div class="k">抵达扇区</div><div class="v" id="finalSector">01</div></div>
-        <div class="summary-box"><div class="k">历史最高</div><div class="v" id="bestScore">0</div></div>
+        <div class="summary-box"><div id="labelFinalScore" class="k"></div><div class="v" id="finalScore">0</div></div>
+        <div class="summary-box"><div id="labelFinalSector" class="k"></div><div class="v" id="finalSector">01</div></div>
+        <div class="summary-box"><div id="labelBestScore" class="k"></div><div class="v" id="bestScore">0</div></div>
       </div>
-      <button id="btnRetry" class="btn-primary">重新部署 // REDEPLOY [R]</button>
+      <button id="btnRetry" class="btn-primary"></button>
     </div>
   </div>
 </div>
@@ -268,6 +250,263 @@
 <script>
 (() => {
   'use strict';
+
+  /* ============================================================================
+   * 0. REGION DETECTION & I18N (CN / HK / TW / MO -> zh, Others -> en)
+   * ========================================================================== */
+  const ZH_REGIONS = new Set(['CN', 'HK', 'TW', 'MO']);
+  const ZH_TIMEZONES = new Set([
+    'Asia/Shanghai', 'Asia/Chongqing', 'Asia/Harbin', 'Asia/Urumqi', 'Asia/Kashgar',
+    'Asia/Hong_Kong', 'Asia/Taipei', 'Asia/Macau', 'Asia/Macao',
+    'PRC', 'ROC', 'Hongkong'
+  ]);
+
+  function extractRegion(localeStr) {
+    if (!localeStr) return null;
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.Locale === 'function') {
+        const loc = new Intl.Locale(localeStr);
+        if (loc.region) return loc.region.toUpperCase();
+      }
+    } catch {}
+    const parts = localeStr.replace(/_/g, '-').split('-');
+    for (let i = 1; i < parts.length; i++) {
+      if (/^[a-zA-Z]{2}$/.test(parts[i])) return parts[i].toUpperCase();
+    }
+    return null;
+  }
+
+  function detectLanguage() {
+    const langs = (navigator.languages && navigator.languages.length)
+      ? navigator.languages
+      : [navigator.language || navigator.userLanguage || ''];
+
+    // 1. Check browser locale region subtags (e.g. zh-CN, zh-TW, zh-HK, en-HK, zh-MO, en-US, zh-SG)
+    for (const l of langs) {
+      const region = extractRegion(l);
+      if (region) {
+        return ZH_REGIONS.has(region) ? 'zh' : 'en';
+      }
+    }
+
+    // 2. Fallback to system timezone when locale has no explicit region subtag
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz && ZH_TIMEZONES.has(tz)) return 'zh';
+    } catch {}
+
+    return 'en';
+  }
+
+  const I18N = {
+    zh: {
+      htmlLang: 'zh-CN',
+      pageTitle: 'VOLT-PYRE // 电烬协议',
+      hull: 'HULL 护甲',
+      flux: 'FLUX 能量',
+      btnPause: '战术暂停',
+      btnPauseTitle: '战术暂停 [SPACE]',
+      sfxOn: '音效:开',
+      sfxOff: '音效:关',
+      btnMuteTitle: '音效开关 [M]',
+      btnRestart: '重置',
+      btnRestartTitle: '重新开始 [R]',
+      btnLangLabel: 'EN',
+      pauseBanner: 'TACTICAL PAUSE // 战术冻结 — 悬停查看网格热电参数，点击任意技能直接解除并释放',
+      hudBottom: [
+        '<span><b>WASD</b> 推进</span>',
+        '<span><b>左键</b> 电弧轨炮(导电)</span>',
+        '<span><b class="k-amber">右键/E</b> 热熔冲击(高热+击退)</span>',
+        '<span><b>SHIFT</b> 液氮闪避(铺设导电液)</span>',
+        '<span><b class="k-violet">SPACE</b> 战术暂停</span>',
+        '<span><b>R</b> 重置</span>'
+      ].join(''),
+      titleHeading: 'VOLT-PYRE // 电烬协议',
+      titleSubtitle: '实时暂停制涌现物理战术 Roguelike。你的每一次攻击与位移都会永久改写战场热力与导电网格——敌我共享完全相同的物理法则。',
+      formulas: [
+        {
+          cls: 'tag-elec',
+          tag: '⚡ 连锁导电 + 焦耳热',
+          body: '<b>电弧</b>击中液氮池或金属导轨将瞬时连锁全网并麻痹目标，同时产生焦耳热。'
+        },
+        {
+          cls: 'tag-steam',
+          tag: '💨 水热相变 = 蒸汽爆破',
+          body: '<b>高温</b>与<b>液氮</b>在同一格相遇将瞬间气爆，释放剧烈冲击波并震碎裂墙。'
+        },
+        {
+          cls: 'tag-slam',
+          tag: '💥 湿面滑行 + 动能重创',
+          body: '液氮表面摩擦骤降，借热熔波或蒸汽将敌人/反应罐狠狠撞向墙壁或彼此！'
+        }
+      ],
+      btnStart: '启动神经链路 // DEPLOY',
+      upgradeHeading: 'SECTOR CLEARED // 模组重构',
+      upgradeSubtitle: '扇区净化完成，护甲已修复 +25。选择一项底层物理协议强化以进入下一扇区：',
+      gameOverHeading: 'SIGNAL LOST // 机体熔毁',
+      defaultDeathReason: '护甲归零。环境热电反应记录已归档。',
+      finalScore: '最终得分',
+      finalSector: '抵达扇区',
+      bestScore: '历史最高',
+      btnRetry: '重新部署 // REDEPLOY [R]',
+      deathSummary: (reason, st) => `熔毁原因：${reason} | 蒸汽爆破 ${st.steamBlasts} 次 · 连锁电弧 ${st.chains} 次 · 动能撞击 ${st.slams} 次`,
+      deathReasons: {
+        grid: '高压电网反噬',
+        steam: '高压蒸汽气爆波及',
+        fire: '敌方火力击毁',
+        heat: '熔融地热过载',
+        impact: '重装机体撞击',
+        projectile: '敌方高能弹体命中'
+      },
+      telemetry: {
+        heat: '热',
+        wet: '液',
+        charge: '电',
+        stable: '状态: 稳定',
+        conduct: '⚡ 可传导高压连锁电弧',
+        steamWarn: '💨 临近水热相变气爆阈值!'
+      },
+      upgrades: {
+        superconductor: {
+          name: '超导共振线圈',
+          desc: '连锁电弧传导上限 +6 格，电击伤害 +25%，并略微提升焦耳热转化率。'
+        },
+        hypersteam: {
+          name: '超临界蒸汽阀',
+          desc: '水热相变蒸汽爆破半径 +30%，击退冲量 +35%，对裂墙破坏力翻倍。'
+        },
+        cryothrust: {
+          name: '深冷液氮喷口',
+          desc: '液氮闪避冷却 -22%，能量消耗降低，铺设的导电液池更宽更持久。'
+        },
+        kineticamp: {
+          name: '动能撞击增幅',
+          desc: '撞墙与刚体互撞动能伤害 +45%，电弧与热熔冲击击退力度 +25%。'
+        },
+        siphon: {
+          name: '熵增回能炉',
+          desc: '每次触发蒸汽爆破、连锁导电或动能撞墙，额外恢复 +12 能量与 +2 护甲。'
+        },
+        prism: {
+          name: '棱镜电弧分裂',
+          desc: '电弧轨炮命中导电格或目标时，额外折射出 2 道微型电弧飞弹。'
+        },
+        plating: {
+          name: '相变绝缘装甲',
+          desc: '最大护甲 +25（立即生效），自身承受环境高温与导电反伤降低 55%。'
+        },
+        overclock: {
+          name: '战术冻结超频',
+          desc: '在战术暂停期间释放的首个技能伤害与热/电注入量提升 +45%。'
+        }
+      }
+    },
+    en: {
+      htmlLang: 'en',
+      pageTitle: 'VOLT-PYRE // PROTOCOL',
+      hull: 'HULL',
+      flux: 'FLUX',
+      btnPause: 'PAUSE',
+      btnPauseTitle: 'Tactical Pause [SPACE]',
+      sfxOn: 'SFX:ON',
+      sfxOff: 'SFX:OFF',
+      btnMuteTitle: 'Toggle Audio [M]',
+      btnRestart: 'RESET',
+      btnRestartTitle: 'Restart [R]',
+      btnLangLabel: '中文',
+      pauseBanner: 'TACTICAL PAUSE — Hover tiles for thermal/electric telemetry. Cast any skill to resume & fire.',
+      hudBottom: [
+        '<span><b>WASD</b> Move</span>',
+        '<span><b>LMB</b> Arc Railgun (Conductive)</span>',
+        '<span><b class="k-amber">RMB/E</b> Thermal Pulse (Heat+Knockback)</span>',
+        '<span><b>SHIFT</b> Cryo Dash (Spills Coolant)</span>',
+        '<span><b class="k-violet">SPACE</b> Tactical Pause</span>',
+        '<span><b>R</b> Reset</span>'
+      ].join(''),
+      titleHeading: 'VOLT-PYRE // PROTOCOL',
+      titleSubtitle: 'Real-time-with-pause emergent physics tactical roguelike. Every attack and dash reshapes the battlefield\'s thermal and conductive grid—friends and foes share the exact same laws.',
+      formulas: [
+        {
+          cls: 'tag-elec',
+          tag: '⚡ CHAIN CONDUCTION + JOULE HEAT',
+          body: '<b>Arc</b> bolts hitting coolant pools or metal conduits chain across the grid, stunning targets and generating Joule heat.'
+        },
+        {
+          cls: 'tag-steam',
+          tag: '💨 PHASE CHANGE = STEAM BLAST',
+          body: 'When <b>High Heat</b> meets <b>Coolant</b> on the same tile, it flashes into a violent steam blast that shatters cracked walls.'
+        },
+        {
+          cls: 'tag-slam',
+          tag: '💥 WET SLIDE + KINETIC SLAM',
+          body: 'Coolant drops friction drastically. Use Thermal Pulses or Steam Blasts to slam enemies and canisters into walls or each other!'
+        }
+      ],
+      btnStart: 'INITIALIZE NEURAL LINK // DEPLOY',
+      upgradeHeading: 'SECTOR CLEARED // RECONFIGURE',
+      upgradeSubtitle: 'Sector purged. Hull repaired +25. Select a physics protocol upgrade to advance:',
+      gameOverHeading: 'SIGNAL LOST // HULL MELTDOWN',
+      defaultDeathReason: 'Hull integrity depleted. Environmental telemetry archived.',
+      finalScore: 'FINAL SCORE',
+      finalSector: 'SECTOR REACHED',
+      bestScore: 'BEST SCORE',
+      btnRetry: 'REDEPLOY [R]',
+      deathSummary: (reason, st) => `Cause: ${reason} | Steam Blasts: ${st.steamBlasts} · Chain Arcs: ${st.chains} · Kinetic Slams: ${st.slams}`,
+      deathReasons: {
+        grid: 'High-Voltage Grid Backlash',
+        steam: 'Superheated Steam Blast',
+        fire: 'Hostile Fire',
+        heat: 'Thermal Floor Overload',
+        impact: 'Heavy Chassis Impact',
+        projectile: 'Hostile Energy Projectile'
+      },
+      telemetry: {
+        heat: 'HEAT',
+        wet: 'WET',
+        charge: 'CHG',
+        stable: 'Status: Stable',
+        conduct: '⚡ Conducts High-Voltage Chain Arcs',
+        steamWarn: '💨 Near Steam Phase-Change Threshold!'
+      },
+      upgrades: {
+        superconductor: {
+          name: 'Superconducting Coil',
+          desc: 'Chain arc jump limit +6 tiles, shock damage +25%, and slightly higher Joule heat conversion.'
+        },
+        hypersteam: {
+          name: 'Supercritical Steam Valve',
+          desc: 'Steam blast radius +30%, knockback impulse +35%, and double damage to cracked walls.'
+        },
+        cryothrust: {
+          name: 'Cryo Thruster Nozzle',
+          desc: 'Cryo Dash cooldown -22%, lower energy cost, and wider, longer-lasting coolant pools.'
+        },
+        kineticamp: {
+          name: 'Kinetic Impact Amplifier',
+          desc: 'Wall slam and rigid-body crash damage +45%. Arc and Thermal Pulse knockback +25%.'
+        },
+        siphon: {
+          name: 'Entropy Siphon Core',
+          desc: 'Triggering a Steam Blast, Chain Arc, or Wall Slam restores +12 Flux and +2 Hull.'
+        },
+        prism: {
+          name: 'Prism Arc Splitter',
+          desc: 'Arc bolts hitting conductive tiles or targets refract into 2 extra micro-arc projectiles.'
+        },
+        plating: {
+          name: 'Phase-Change Insulation',
+          desc: 'Max Hull +25 (immediate). Reduces self-damage from environmental heat and shock by 55%.'
+        },
+        overclock: {
+          name: 'Tactical Freeze Overclock',
+          desc: 'First ability cast out of Tactical Pause gains +45% damage and thermal/electric injection.'
+        }
+      }
+    }
+  };
+
+  let currentLang = detectLanguage();
+  const T = () => I18N[currentLang];
 
   /* ============================================================================
    * 1. ENGINE CONSTANTS & UPGRADE DEFINITIONS
@@ -292,47 +531,15 @@
     SLAM_SPEED_THRESH: 245
   };
 
-  const UPGRADES = [
-    {
-      id: 'superconductor',
-      name: '超导共振线圈',
-      desc: '连锁电弧传导上限 +6 格，电击伤害 +25%，并略微提升焦耳热转化率。'
-    },
-    {
-      id: 'hypersteam',
-      name: '超临界蒸汽阀',
-      desc: '水热相变蒸汽爆破半径 +30%，击退冲量 +35%，对裂墙破坏力翻倍。'
-    },
-    {
-      id: 'cryothrust',
-      name: '深冷液氮喷口',
-      desc: '液氮闪避冷却 -22%，能量消耗降低，铺设的导电液池更宽更持久。'
-    },
-    {
-      id: 'kineticamp',
-      name: '动能撞击增幅',
-      desc: '撞墙与刚体互撞动能伤害 +45%，电弧与热熔冲击击退力度 +25%。'
-    },
-    {
-      id: 'siphon',
-      name: '熵增回能炉',
-      desc: '每次触发蒸汽爆破、连锁导电或动能撞墙，额外恢复 +12 能量与 +2 护甲。'
-    },
-    {
-      id: 'prism',
-      name: '棱镜电弧分裂',
-      desc: '电弧轨炮命中导电格或目标时，额外折射出 2 道微型电弧飞弹。'
-    },
-    {
-      id: 'plating',
-      name: '相变绝缘装甲',
-      desc: '最大护甲 +25（立即生效），自身承受环境高温与导电反伤降低 55%。'
-    },
-    {
-      id: 'overclock',
-      name: '战术冻结超频',
-      desc: '在战术暂停期间释放的首个技能伤害与热/电注入量提升 +45%。'
-    }
+  const UPGRADE_IDS = [
+    'superconductor',
+    'hypersteam',
+    'cryothrust',
+    'kineticamp',
+    'siphon',
+    'prism',
+    'plating',
+    'overclock'
   ];
 
   const clamp = (v, lo, hi) => v < lo ? lo : (v > hi ? hi : v);
@@ -402,7 +609,6 @@
       osc.connect(gain); gain.connect(this.master);
       osc.start(t); osc.stop(t + 0.15);
 
-      // Electric transient crackle
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuf;
       const filt = this.ctx.createBiquadFilter();
@@ -417,7 +623,6 @@
     playThermal(overclock = false) {
       if (!this._ok()) return;
       const t = this.ctx.currentTime;
-      // Sub thump
       const osc = this.ctx.createOscillator();
       const og = this.ctx.createGain();
       osc.type = 'sine';
@@ -428,7 +633,6 @@
       osc.connect(og); og.connect(this.master);
       osc.start(t); osc.stop(t + 0.27);
 
-      // Fiery sweep noise
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuf;
       const filt = this.ctx.createBiquadFilter();
@@ -473,7 +677,6 @@
       if (!this._ok()) return;
       const t = this.ctx.currentTime;
       const amp = clamp(intensity, 0.7, 1.5);
-      // Pressure pop
       const osc = this.ctx.createOscillator();
       const og = this.ctx.createGain();
       osc.type = 'triangle';
@@ -484,7 +687,6 @@
       osc.connect(og); og.connect(this.master);
       osc.start(t); osc.stop(t + 0.25);
 
-      // High-pressure hiss
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuf;
       const filt = this.ctx.createBiquadFilter();
@@ -633,7 +835,8 @@
       tacticalPause: false,
       systemPaused: false,
       overclockReady: false,
-      deathReason: '',
+      deathReasonKey: 'fire',
+      pendingUpgrades: [],
       time: 0,
       hitStop: 0,
       shake: 0,
@@ -683,7 +886,6 @@
       g.steam.fill(0);
       g.steamCd.fill(0);
 
-      // Outer border walls
       for (let c = 0; c < COLS; c++) {
         g.type[tileIdx(c, 0)] = TILE_WALL;
         g.type[tileIdx(c, ROWS - 1)] = TILE_WALL;
@@ -693,7 +895,6 @@
         g.type[tileIdx(COLS - 1, r)] = TILE_WALL;
       }
 
-      // Procedural pillars & tactical cover (mix of solid and cracked walls)
       const pillarCount = 8 + Math.min(state.sector, 6);
       for (let i = 0; i < pillarCount; i++) {
         const pc = randInt(4, COLS - 4);
@@ -711,14 +912,12 @@
         }
       }
 
-      // Clear guaranteed 3x3 player spawn safe zone
       for (let dc = -1; dc <= 1; dc++) {
         for (let dr = -1; dr <= 1; dr++) {
           g.type[tileIdx(spawnC + dc, spawnR + dr)] = TILE_FLOOR;
         }
       }
 
-      // BFS Flood-Fill reachability check from player spawn
       g.visited.fill(0);
       const q = [tileIdx(spawnC, spawnR)];
       g.visited[q[0]] = 1;
@@ -741,7 +940,6 @@
         }
       }
 
-      // Fill unreachable floor pockets as solid walls (Anti-Softlock guarantee)
       for (let r = 1; r < ROWS - 1; r++) {
         for (let c = 1; c < COLS - 1; c++) {
           const idx = tileIdx(c, r);
@@ -757,7 +955,6 @@
       }
     }
 
-    // Guaranteed fallback open arena if all random attempts failed
     if (!success) {
       g.type.fill(TILE_FLOOR);
       reachableTiles = [];
@@ -773,7 +970,6 @@
       }
     }
 
-    // Carve conductive metal circuit lines across reachable floor
     const conduitLanes = 2 + (state.sector % 2);
     for (let l = 0; l < conduitLanes; l++) {
       let cc = randInt(5, COLS - 5);
@@ -790,7 +986,6 @@
       }
     }
 
-    // Seed environmental pools (coolant puddles & thermal vents) far from player
     const farTiles = reachableTiles.filter(t => Math.hypot(t.c - spawnC, t.r - spawnR) >= 5.5);
     const seedCount = 3 + Math.min(state.sector, 4);
     for (let i = 0; i < seedCount && farTiles.length > 0; i++) {
@@ -810,7 +1005,6 @@
       }
     }
 
-    // Position player safely
     const sp = tileCenter(spawnC, spawnR);
     state.player.x = state.player.prevX = sp.x;
     state.player.y = state.player.prevY = sp.y;
@@ -819,7 +1013,6 @@
     state.player.invuln = 0.8;
     state.player.energy = state.player.maxEnergy;
 
-    // Clear dynamic lists
     state.enemies.length = 0;
     state.barrels.length = 0;
     state.projectiles.length = 0;
@@ -827,14 +1020,12 @@
     state.shockwaves.length = 0;
     state.lightningArcs.length = 0;
 
-    // Shuffle candidate spawn tiles far from player
     const candidates = farTiles.slice();
     for (let i = candidates.length - 1; i > 0; i--) {
       const j = randInt(0, i);
       [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
     }
 
-    // Place Volatile Barrels (Cryo & Pyro canisters)
     const barrelCount = Math.min(candidates.length, 4 + Math.min(state.sector, 3));
     let cursor = 0;
     for (let i = 0; i < barrelCount && cursor < candidates.length; i++, cursor++) {
@@ -849,7 +1040,6 @@
       });
     }
 
-    // Spawn Enemies (strictly fixed budget per sector -> prevents infinite farming)
     const enemyCount = Math.min(13, 3 + Math.floor(state.sector * 1.45));
     const hpScale = 1 + 0.18 * (state.sector - 1);
     const pool = ['stalker', 'juggernaut', 'weaver'];
@@ -862,7 +1052,6 @@
       state.enemies.push(createEnemy(kind, pos.x, pos.y, hpScale, i));
     }
 
-    // Choose Exit Portal location (farthest reachable tile from player spawn)
     let bestPortal = reachableTiles[reachableTiles.length - 1];
     let bestDist = -1;
     for (const t of reachableTiles) {
@@ -964,7 +1153,6 @@
       this.spawnText(x, y - 14, label, color, 14);
     }
 
-    /* --- Player Actions (Can execute straight out of Tactical Pause!) --- */
     fireArcBolt() {
       const s = this.state;
       const p = s.player;
@@ -986,7 +1174,6 @@
       const angle = Math.atan2(s.mouse.y - p.y, s.mouse.x - p.x);
       p.angle = angle;
 
-      // Subtle recoil
       p.vx -= Math.cos(angle) * 48;
       p.vy -= Math.sin(angle) * 48;
 
@@ -1031,16 +1218,14 @@
       const aim = Math.atan2(s.mouse.y - p.y, s.mouse.x - p.x);
       p.angle = aim;
 
-      // Recoil impulse
       p.vx -= Math.cos(aim) * 135;
       p.vy -= Math.sin(aim) * 135;
 
       const range = 175;
-      const halfCone = 0.58; // ~66 deg cone
+      const halfCone = 0.58;
       const knockBase = 480 * (1 + 0.25 * this.upg('kineticamp')) * ocMult;
       const heatInject = 72 * ocMult;
 
-      // Inject heat into grid tiles inside cone
       const g = s.grid;
       for (let r = 1; r < CONFIG.ROWS - 1; r++) {
         for (let c = 1; c < CONFIG.COLS - 1; c++) {
@@ -1058,7 +1243,6 @@
         }
       }
 
-      // Apply thermal blast + heavy kinetic knockback to enemies & barrels
       const targets = [...s.enemies, ...s.barrels];
       for (const e of targets) {
         const dx = e.x - p.x, dy = e.y - p.y;
@@ -1075,7 +1259,6 @@
         }
       }
 
-      // Cone particle spray
       for (let i = 0; i < 24; i++) {
         const a = aim + rand(-halfCone, halfCone);
         const sp = rand(200, 480);
@@ -1109,7 +1292,6 @@
       p.dashTimer = 0.17;
       p.invuln = Math.max(p.invuln, 0.24);
 
-      // Determine dash vector: movement keys if pressed, else toward cursor
       let dx = 0, dy = 0;
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) dy -= 1;
       if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) dy += 1;
@@ -1123,7 +1305,6 @@
       p.vx = Math.cos(ang) * 620;
       p.vy = Math.sin(ang) * 620;
 
-      // Immediately deposit coolant at origin
       this.depositCoolant(p.x, p.y, 75 + cryoLvl * 15, cryoLvl > 0 ? 1 : 0);
       this.audio.playDash();
       this.spawnParticles(p.x, p.y, 16, '#38f2ff', 60, 210, 0.2, 0.42, 3);
@@ -1145,7 +1326,6 @@
       }
     }
 
-    /* --- Emergent Subsystem 1: Electrical Conduction BFS + Joule Heating --- */
     propagateElectricity(startIdx, initialCharge, sourceTeam = 'player') {
       const s = this.state;
       const g = s.grid;
@@ -1170,7 +1350,6 @@
         hops++;
 
         g.charge[i] = Math.min(100, Math.max(g.charge[i], chg));
-        // Joule Heating: strong electricity heats up wet tiles -> can trigger secondary Steam Blasts!
         const jouleRate = 0.40 + scLvl * 0.08;
         g.heat[i] = Math.min(100, g.heat[i] + chg * jouleRate);
 
@@ -1189,7 +1368,6 @@
           });
         }
 
-        // Shock entities standing near this tile
         const shockR2 = (CONFIG.TILE * 0.72) ** 2;
         for (const e of s.enemies) {
           if (shockedSet.has(e.id)) continue;
@@ -1208,16 +1386,14 @@
             this.damageEntity(b, 18, '#d8a6ff');
           }
         }
-        // Shared physics: player also gets shocked if standing on electrified grid (with reduced self-dmg if player-triggered)
         if (!shockedSet.has('player') && dist2(s.player.x, s.player.y, pCur.x, pCur.y) <= shockR2) {
           if (hops > 1 || sourceTeam !== 'player') {
             shockedSet.add('player');
             const raw = sourceTeam === 'player' ? 7 : 15;
-            this.damagePlayer(raw, true, '高压电网反噬');
+            this.damagePlayer(raw, true, 'grid');
           }
         }
 
-        // Conduct to 4-neighbors if conductive
         const isConduit = g.type[i] === CONFIG.TILE_CONDUIT;
         const decay = isConduit ? 0.95 : 0.87;
         const nextChg = chg * decay;
@@ -1251,7 +1427,6 @@
       }
     }
 
-    /* --- Emergent Subsystem 1B: Phase-Change Steam Explosion --- */
     triggerSteamExplosion(idx) {
       const s = this.state;
       const g = s.grid;
@@ -1270,7 +1445,6 @@
       const impulse = (540 + intensity * 140) * (1 + hsLvl * 0.35);
       const baseDmg = Math.round(24 + intensity * 18);
 
-      // Spread conductive steam mist to neighbors & shatter nearby cracked walls
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) {
           const nc = cc + dc, nr = cr + dr;
@@ -1286,7 +1460,6 @@
         }
       }
 
-      // Radial blast on enemies, barrels & player
       let hitHostile = false;
       for (const e of [...s.enemies, ...s.barrels]) {
         const dx = e.x - pos.x, dy = e.y - pos.y;
@@ -1304,7 +1477,6 @@
         }
       }
 
-      // Player feels knockback (can steam-rocket-jump!) and mild self-damage
       const pdx = s.player.x - pos.x, pdy = s.player.y - pos.y;
       const pd = Math.hypot(pdx, pdy);
       if (pd < radius + s.player.r) {
@@ -1312,7 +1484,7 @@
         const falloff = 1 - (pd / (radius + s.player.r)) * 0.55;
         s.player.vx += Math.cos(ang) * (impulse * 0.65 * falloff);
         s.player.vy += Math.sin(ang) * (impulse * 0.65 * falloff);
-        this.damagePlayer(Math.round(8 * falloff), true, '高压蒸汽气爆波及');
+        this.damagePlayer(Math.round(8 * falloff), true, 'steam');
       }
 
       this.audio.playSteamBlast(intensity);
@@ -1357,7 +1529,6 @@
             }
           }
         }
-        // Thermal barrel shockwave
         const rad = 115;
         for (const e of [...s.enemies, ...s.barrels]) {
           if (e === b) continue;
@@ -1380,7 +1551,6 @@
     damageEntity(e, dmg, color = '#ffffff') {
       if (dmg <= 0) return;
       if (e.exploded !== undefined) {
-        // Barrel
         e.hp -= dmg;
         e.flash = 0.1;
         if (e.hp <= 0) this.ruptureBarrel(e);
@@ -1401,7 +1571,6 @@
         this.addShake(0.22);
         s.hitStop = Math.max(s.hitStop, 0.025);
 
-        // Death residue matches archetype!
         const { c, r } = worldToTile(e.x, e.y);
         const idx = tileIdx(c, r);
         if (!isSolidTile(s.grid.type[idx])) {
@@ -1412,7 +1581,7 @@
       }
     }
 
-    damagePlayer(rawDmg, isEnv = false, reason = '敌方火力击毁') {
+    damagePlayer(rawDmg, isEnv = false, reasonKey = 'fire') {
       const p = this.state.player;
       if (p.invuln > 0 || this.state.mode !== 'playing') return;
       let dmg = rawDmg;
@@ -1431,33 +1600,29 @@
       if (p.hp <= 0) {
         p.hp = 0;
         this.state.mode = 'gameover';
-        this.state.deathReason = reason;
+        this.state.deathReasonKey = reasonKey;
         this.spawnParticles(p.x, p.y, 45, '#ff2a6d', 80, 360, 0.4, 0.9, 4);
         this.onGameOver();
       }
     }
 
-    /* --- Fixed Timestep Tick --- */
     step(dt) {
       const s = this.state;
       if (s.mode !== 'playing' || s.systemPaused || s.tacticalPause) return;
 
       s.time += dt;
 
-      // Hit-stop freeze frame (still decays shake smoothly)
       if (s.hitStop > 0) {
         s.hitStop = Math.max(0, s.hitStop - dt);
         this.updateShake(dt);
         return;
       }
 
-      // Combo decay
       if (s.comboTimer > 0) {
         s.comboTimer -= dt;
         if (s.comboTimer <= 0) s.combo = 1;
       }
 
-      // Snapshot previous positions for render interpolation
       const p = s.player;
       p.prevX = p.x; p.prevY = p.y;
       for (const e of s.enemies) { e.prevX = e.x; e.prevY = e.y; }
@@ -1472,11 +1637,9 @@
       this.updateFX(dt);
       this.updateShake(dt);
 
-      // Cleanup dead enemies & ruptured barrels
       s.enemies = s.enemies.filter(e => e.hp > 0);
       s.barrels = s.barrels.filter(b => !b.exploded);
 
-      // Unlock Exit Portal when sector is cleared
       if (!s.portal.active && s.enemies.length === 0) {
         s.portal.active = true;
         this.audio.playPortal();
@@ -1501,7 +1664,6 @@
       const { COLS, ROWS } = CONFIG;
       const steamTriggers = [];
 
-      // Cellular Automata Diffusion & Decay
       for (let r = 1; r < ROWS - 1; r++) {
         for (let c = 1; c < COLS - 1; c++) {
           const i = tileIdx(c, r);
@@ -1515,7 +1677,6 @@
           const h = g.heat[i];
           const w = g.wet[i];
 
-          // 4-neighbor diffusion
           let hSum = 0, wSum = 0, nCount = 0;
           const nbs = [i - 1, i + 1, i - COLS, i + COLS];
           for (let k = 0; k < 4; k++) {
@@ -1533,11 +1694,9 @@
           let nh = h + (hAvg - h) * 1.45 * dt;
           let nw = w + (wAvg - w) * 0.85 * dt;
 
-          // Natural cooling & evaporation
           nh -= (2.8 + nh * 0.085) * dt;
           nw -= (1.4 + (nh > 18 ? nh * 0.14 : 0)) * dt;
 
-          // Subtle mutual quenching below phase-change threshold
           if (nh > 8 && nw > 8 && (nh < CONFIG.STEAM_HEAT_THRESH || nw < CONFIG.STEAM_WET_THRESH)) {
             const q = Math.min(nh, nw) * 0.45 * dt;
             nh -= q; nw -= q;
@@ -1547,11 +1706,9 @@
           g.nextHeat[i] = clamp(nh, 0, 100);
           g.nextWet[i] = clamp(nw, 0, 100);
 
-          // Decay charge & steam
           g.charge[i] = Math.max(0, g.charge[i] - (48 + g.charge[i] * 3.4) * dt);
           g.steam[i] = Math.max(0, g.steam[i] - (18 + g.steam[i] * 1.2) * dt);
 
-          // Check violent Steam Phase Change
           if (g.nextHeat[i] >= CONFIG.STEAM_HEAT_THRESH &&
               g.nextWet[i] >= CONFIG.STEAM_WET_THRESH &&
               g.steamCd[i] <= 0) {
@@ -1560,11 +1717,9 @@
         }
       }
 
-      // Swap buffers
       g.heat.set(g.nextHeat);
       g.wet.set(g.nextWet);
 
-      // Resolve steam explosions (cap max 4 simultaneous per frame to preserve crispness)
       for (let k = 0; k < Math.min(4, steamTriggers.length); k++) {
         this.triggerSteamExplosion(steamTriggers[k]);
       }
@@ -1579,9 +1734,7 @@
       p.invuln = Math.max(0, p.invuln - dt);
       p.flash = Math.max(0, p.flash - dt);
 
-      // Passive energy regen (anti-softlock guarantee)
       p.energy = Math.min(p.maxEnergy, p.energy + 19 * dt);
-
       p.angle = Math.atan2(s.mouse.y - p.y, s.mouse.x - p.x);
 
       let mx = 0, my = 0;
@@ -1607,7 +1760,6 @@
           this.spawnParticles(p.x, p.y, 1, '#38f2ff', 20, 70, 0.15, 0.3, 3);
         }
       } else {
-        // Thruster acceleration (slippery momentum on wet coolant!)
         const accel = onWet ? 980 : 1480;
         p.vx += mx * accel * dt;
         p.vy += my * accel * dt;
@@ -1616,19 +1768,17 @@
         p.vy *= Math.exp(-drag * dt);
       }
 
-      // Environmental heat hazard on player
       if (onHot && p.dashTimer <= 0) {
         p.burnTick += dt;
         if (p.burnTick >= 0.45) {
           p.burnTick = 0;
-          this.damagePlayer(6, true, '熔融地热过载');
+          this.damagePlayer(6, true, 'heat');
         }
       } else {
         p.burnTick = 0;
       }
     }
 
-    /* --- Emergent Subsystem 3: Utility-Based Environment-Aware AI --- */
     updateEnemies(dt) {
       const s = this.state;
       const p = s.player;
@@ -1648,7 +1798,6 @@
         const onWet = g.wet[idx] > 18;
         const onHot = g.heat[idx] >= CONFIG.BURN_HEAT_THRESH;
 
-        // Shared Environmental Heat Damage (Pyro-Juggernaut is immune to heat, others burn!)
         if (onHot && e.kind !== 'juggernaut') {
           e.burnTick += dt;
           if (e.burnTick >= 0.42) {
@@ -1659,12 +1808,10 @@
           e.burnTick = 0;
         }
 
-        // Pyro-Juggernaut leaves scorching heat trail (can self-trigger player's coolant -> Steam Blast!)
         if (e.kind === 'juggernaut' && !isSolidTile(g.type[idx])) {
           g.heat[idx] = Math.min(100, g.heat[idx] + 55 * dt);
         }
 
-        // Utility steering vector: goal + environmental preference + neighbor separation
         const dx = p.x - e.x, dy = p.y - e.y;
         const dist = Math.hypot(dx, dy) || 1;
         const toPx = dx / dist, toPy = dy / dist;
@@ -1672,46 +1819,37 @@
 
         let steerX = 0, steerY = 0;
         if (e.kind === 'stalker') {
-          // Fast flanker: charges player with lateral weave
           steerX = toPx + (-toPy * e.strafeDir * 0.48);
           steerY = toPy + (toPx * e.strafeDir * 0.48);
         } else if (e.kind === 'juggernaut') {
-          // Relentless thermal ram
           steerX = toPx; steerY = toPy;
         } else if (e.kind === 'weaver') {
-          // Kites at ~210px range, sprays coolant
           const pref = dist < 170 ? -0.9 : (dist > 260 ? 0.85 : 0.1);
           steerX = toPx * pref + (-toPy * e.strafeDir * 0.75);
           steerY = toPy * pref + (toPx * e.strafeDir * 0.75);
         } else if (e.kind === 'prism') {
-          // Slow tactical anchor near conduits
           const pref = dist < 150 ? -0.5 : (dist > 310 ? 0.6 : 0);
           steerX = toPx * pref + (-toPy * e.strafeDir * 0.35);
           steerY = toPy * pref + (toPx * e.strafeDir * 0.35);
         }
 
-        // Grid Environment Sensing (evaluate 4 adjacent tiles)
         const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
         for (let d = 0; d < 4; d++) {
           const nc = c + dirs[d][0], nr = r + dirs[d][1];
           if (nc <= 0 || nc >= CONFIG.COLS - 1 || nr <= 0 || nr >= CONFIG.ROWS - 1) continue;
           const ni = tileIdx(nc, nr);
           if (isSolidTile(g.type[ni])) {
-            // Soft wall avoidance
             steerX -= dirs[d][0] * 0.55;
             steerY -= dirs[d][1] * 0.55;
             continue;
           }
-          // Stalker seeks wet tiles to slide faster & avoids fire
           if (e.kind === 'stalker') {
             if (g.wet[ni] > 25) { steerX += dirs[d][0] * 0.45; steerY += dirs[d][1] * 0.45; }
             if (g.heat[ni] > 45) { steerX -= dirs[d][0] * 0.9; steerY -= dirs[d][1] * 0.9; }
           }
-          // Weaver avoids hot tiles & moves to extinguish fire
           if (e.kind === 'weaver' && g.heat[ni] > 45) {
             steerX -= dirs[d][0] * 0.85; steerY -= dirs[d][1] * 0.85;
           }
-          // Juggernaut slightly fears big coolant puddles (smart enough to look alive, still baitable!)
           if (e.kind === 'juggernaut' && g.wet[ni] > 55) {
             steerX -= dirs[d][0] * 0.35; steerY -= dirs[d][1] * 0.35;
           }
@@ -1727,7 +1865,6 @@
         e.vx *= Math.exp(-drag * dt);
         e.vy *= Math.exp(-drag * dt);
 
-        // Archetype Attacks
         e.cd -= dt;
         if (e.cd <= 0) {
           if (e.kind === 'stalker' && dist < 340) {
@@ -1741,13 +1878,11 @@
               r: 5, dmg: 11, knock: 120, charge: 42, life: 1.5
             });
           } else if (e.kind === 'juggernaut' && dist < 240) {
-            // Heavy thermal lunge
             e.cd = rand(2.1, 2.8);
             e.vx += toPx * 360;
             e.vy += toPy * 360;
             this.spawnParticles(e.x, e.y, 10, '#ff6b2b', 60, 170, 0.2, 0.4, 3);
           } else if (e.kind === 'weaver' && dist < 380) {
-            // Lobs coolant globule that floods floor (player can hijack it with Arc Bolt!)
             e.cd = rand(1.8, 2.5);
             const spd = 310;
             s.projectiles.push({
@@ -1758,7 +1893,6 @@
             });
           } else if (e.kind === 'prism') {
             e.cd = rand(2.3, 3.0);
-            // Electrifies its own tile & fires plasma pulse
             this.propagateElectricity(idx, 58, 'enemy');
             const spd = 270;
             s.projectiles.push({
@@ -1772,19 +1906,16 @@
       }
     }
 
-    /* --- Emergent Subsystem 2: Rigid-Body Kinetic Physics & Wall/Entity Slams --- */
     updatePhysics(dt) {
       const s = this.state;
       const bodies = [s.player, ...s.enemies, ...s.barrels];
       const kinMult = 1 + 0.45 * this.upg('kineticamp');
 
-      // Integrate with sub-stepping to guarantee zero wall tunneling
       for (const b of bodies) {
         const speed = Math.hypot(b.vx, b.vy);
         const steps = speed * dt > 12 ? 3 : 1;
         const sdt = dt / steps;
 
-        // Barrels experience floor drag too
         if (b.exploded !== undefined) {
           const { c, r } = worldToTile(b.x, b.y);
           const onWet = s.grid.wet[tileIdx(c, r)] > 18;
@@ -1801,7 +1932,6 @@
         }
       }
 
-      // Circle vs Circle Elastic Momentum Transfer & Kinetic Collisions
       for (let i = 0; i < bodies.length; i++) {
         for (let j = i + 1; j < bodies.length; j++) {
           const a = bodies[i], b = bodies[j];
@@ -1835,16 +1965,14 @@
           const aIsPlayer = a === s.player;
           const bIsPlayer = b === s.player;
 
-          // Contact damage from enemies colliding with player
           if (aIsPlayer && b.scoreVal) {
             const dmg = b.kind === 'juggernaut' ? 16 : 10;
-            this.damagePlayer(dmg, false, '重装机体撞击');
+            this.damagePlayer(dmg, false, 'impact');
           } else if (bIsPlayer && a.scoreVal) {
             const dmg = a.kind === 'juggernaut' ? 16 : 10;
-            this.damagePlayer(dmg, false, '重装机体撞击');
+            this.damagePlayer(dmg, false, 'impact');
           }
 
-          // High-speed Billiards Kinetic Collision between enemies & barrels!
           if (!aIsPlayer && !bIsPlayer && impactSpeed > CONFIG.SLAM_SPEED_THRESH) {
             const kDmg = Math.round((impactSpeed - 200) * 0.12 * kinMult);
             this.damageEntity(a, kDmg, '#ffcc4d');
@@ -1866,11 +1994,11 @@
     resolveWallCollisions(b, kinMult) {
       const s = this.state;
       const g = s.grid;
-      const T = CONFIG.TILE;
-      const minC = clamp(Math.floor((b.x - b.r) / T), 0, CONFIG.COLS - 1);
-      const maxC = clamp(Math.floor((b.x + b.r) / T), 0, CONFIG.COLS - 1);
-      const minR = clamp(Math.floor((b.y - b.r) / T), 0, CONFIG.ROWS - 1);
-      const maxR = clamp(Math.floor((b.y + b.r) / T), 0, CONFIG.ROWS - 1);
+      const T_SIZE = CONFIG.TILE;
+      const minC = clamp(Math.floor((b.x - b.r) / T_SIZE), 0, CONFIG.COLS - 1);
+      const maxC = clamp(Math.floor((b.x + b.r) / T_SIZE), 0, CONFIG.COLS - 1);
+      const minR = clamp(Math.floor((b.y - b.r) / T_SIZE), 0, CONFIG.ROWS - 1);
+      const maxR = clamp(Math.floor((b.y + b.r) / T_SIZE), 0, CONFIG.ROWS - 1);
 
       for (let r = minR; r <= maxR; r++) {
         for (let c = minC; c <= maxC; c++) {
@@ -1878,9 +2006,9 @@
           const t = g.type[idx];
           if (!isSolidTile(t)) continue;
 
-          const rx = c * T, ry = r * T;
-          const cx = clamp(b.x, rx, rx + T);
-          const cy = clamp(b.y, ry, ry + T);
+          const rx = c * T_SIZE, ry = r * T_SIZE;
+          const cx = clamp(b.x, rx, rx + T_SIZE);
+          const cy = clamp(b.y, ry, ry + T_SIZE);
           const dx = b.x - cx, dy = b.y - cy;
           const d2 = dx * dx + dy * dy;
 
@@ -1896,7 +2024,6 @@
               b.vx -= 1.55 * vn * nx;
               b.vy -= 1.55 * vn * ny;
 
-              // Wall Slam mechanic for enemies & barrels!
               if (b !== s.player && impact > CONFIG.SLAM_SPEED_THRESH) {
                 const slamDmg = Math.round((impact - 210) * 0.14 * Math.sqrt(b.mass) * kinMult);
                 this.damageEntity(b, slamDmg, '#ffaa33');
@@ -1906,7 +2033,6 @@
                 s.hitStop = Math.max(s.hitStop, 0.03);
                 this.spawnParticles(cx, cy, 16, '#ffbb44', 90, 280, 0.18, 0.4, 3);
 
-                // Heavy slam shatters cracked walls!
                 if (t === CONFIG.TILE_CRACKED && impact > 315) {
                   g.type[idx] = CONFIG.TILE_FLOOR;
                   const wp = tileCenter(c, r);
@@ -1923,9 +2049,8 @@
         }
       }
 
-      // Hard world bounds clamp as final safety net
-      b.x = clamp(b.x, T + b.r, CONFIG.WORLD_W - T - b.r);
-      b.y = clamp(b.y, T + b.r, CONFIG.WORLD_H - T - b.r);
+      b.x = clamp(b.x, T_SIZE + b.r, CONFIG.WORLD_W - T_SIZE - b.r);
+      b.y = clamp(b.y, T_SIZE + b.r, CONFIG.WORLD_H - T_SIZE - b.r);
     }
 
     updateProjectiles(dt) {
@@ -1948,14 +2073,12 @@
           const { c, r } = worldToTile(pr.x, pr.y);
           const idx = tileIdx(c, r);
 
-          // Wall hit
           if (isSolidTile(g.type[idx])) {
             hit = true;
             if (pr.kind === 'coolant_orb') {
               this.depositCoolant(pr.prevX, pr.prevY, 80, 1);
               this.spawnParticles(pr.prevX, pr.prevY, 12, '#4ea8ff', 40, 150, 0.2, 0.4, 3);
             } else {
-              // Electrify adjacent tile before wall if arc bolt
               const prevT = worldToTile(pr.prevX, pr.prevY);
               const pidx = tileIdx(prevT.c, prevT.r);
               if (pr.charge && !isSolidTile(g.type[pidx])) {
@@ -1966,7 +2089,6 @@
             break;
           }
 
-          // Arc bolt flying over wet/conduit tiles triggers conduction on contact!
           if (pr.kind === 'arc' && !pr.conducted &&
              (g.type[idx] === CONFIG.TILE_CONDUIT || g.wet[idx] >= CONFIG.CONDUCTION_WET_THRESH || g.steam[idx] >= CONFIG.CONDUCTION_STEAM_THRESH)) {
             pr.conducted = true;
@@ -1977,7 +2099,6 @@
             }
           }
 
-          // Entity hit detection
           if (pr.team === 'player') {
             const targets = [...s.enemies, ...s.barrels];
             for (const e of targets) {
@@ -1995,7 +2116,6 @@
               }
             }
           } else {
-            // Enemy projectile vs Player
             const p = s.player;
             if (dist2(pr.x, pr.y, p.x, p.y) <= (pr.r + p.r) ** 2) {
               hit = true;
@@ -2007,7 +2127,7 @@
               } else if (pr.charge) {
                 this.propagateElectricity(idx, pr.charge, 'enemy');
               }
-              this.damagePlayer(pr.dmg, false, '敌方高能弹体命中');
+              this.damagePlayer(pr.dmg, false, 'projectile');
               break;
             }
           }
@@ -2070,7 +2190,7 @@
     updateShake(dt) {
       const s = this.state;
       s.shake = Math.max(0, s.shake - 2.6 * dt);
-      const mag = s.shake * s.shake; // Nonlinear trauma curve
+      const mag = s.shake * s.shake;
       s.shakeX = (Math.random() * 2 - 1) * 14 * mag;
       s.shakeY = (Math.random() * 2 - 1) * 14 * mag;
       s.shakeAngle = (Math.random() * 2 - 1) * 0.018 * mag;
@@ -2120,11 +2240,9 @@
       ctx.save();
       ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, 0, 0);
 
-      // Clear obsidian backdrop
       ctx.fillStyle = '#060911';
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-      // Camera shake transform
       ctx.translate(WORLD_W * 0.5 + state.shakeX, WORLD_H * 0.5 + state.shakeY);
       ctx.rotate(state.shakeAngle);
       ctx.translate(-WORLD_W * 0.5, -WORLD_H * 0.5);
@@ -2146,31 +2264,30 @@
 
     drawGrid(ctx, state) {
       const g = state.grid;
-      const T = CONFIG.TILE;
+      const T_SIZE = CONFIG.TILE;
       const time = state.time;
 
       for (let r = 0; r < CONFIG.ROWS; r++) {
         for (let c = 0; c < CONFIG.COLS; c++) {
           const idx = tileIdx(c, r);
           const t = g.type[idx];
-          const x = c * T, y = r * T;
+          const x = c * T_SIZE, y = r * T_SIZE;
 
           if (t === CONFIG.TILE_WALL) {
             ctx.fillStyle = '#111829';
-            ctx.fillRect(x, y, T, T);
+            ctx.fillRect(x, y, T_SIZE, T_SIZE);
             ctx.strokeStyle = 'rgba(56, 242, 255, 0.16)';
             ctx.lineWidth = 1;
-            ctx.strokeRect(x + 1.5, y + 1.5, T - 3, T - 3);
+            ctx.strokeRect(x + 1.5, y + 1.5, T_SIZE - 3, T_SIZE - 3);
             continue;
           }
 
           if (t === CONFIG.TILE_CRACKED) {
             ctx.fillStyle = '#191c2b';
-            ctx.fillRect(x, y, T, T);
+            ctx.fillRect(x, y, T_SIZE, T_SIZE);
             ctx.strokeStyle = 'rgba(255, 166, 77, 0.35)';
             ctx.lineWidth = 1.2;
-            ctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
-            // Fracture lines
+            ctx.strokeRect(x + 2, y + 2, T_SIZE - 4, T_SIZE - 4);
             ctx.beginPath();
             ctx.moveTo(x + 6, y + 8); ctx.lineTo(x + 20, y + 19); ctx.lineTo(x + 33, y + 12);
             ctx.moveTo(x + 20, y + 19); ctx.lineTo(x + 14, y + 34);
@@ -2178,36 +2295,33 @@
             continue;
           }
 
-          // Floor subtle cyber tile
           ctx.fillStyle = (c + r) % 2 === 0 ? '#080c16' : '#090e1a';
-          ctx.fillRect(x, y, T, T);
+          ctx.fillRect(x, y, T_SIZE, T_SIZE);
 
           if (t === CONFIG.TILE_CONDUIT) {
             ctx.fillStyle = 'rgba(130, 110, 210, 0.12)';
-            ctx.fillRect(x + 3, y + 3, T - 6, T - 6);
+            ctx.fillRect(x + 3, y + 3, T_SIZE - 6, T_SIZE - 6);
             ctx.strokeStyle = 'rgba(185, 103, 255, 0.35)';
             ctx.lineWidth = 1;
-            ctx.strokeRect(x + 6, y + 6, T - 12, T - 12);
+            ctx.strokeRect(x + 6, y + 6, T_SIZE - 12, T_SIZE - 12);
           }
 
-          // Environmental layers: Coolant (Wet)
           const w = g.wet[idx];
           if (w > 4) {
             const a = clamp(w / 100, 0.08, 0.62);
             ctx.fillStyle = `rgba(24, 198, 255, ${a})`;
-            ctx.fillRect(x + 1, y + 1, T - 2, T - 2);
+            ctx.fillRect(x + 1, y + 1, T_SIZE - 2, T_SIZE - 2);
             if (w > 22) {
               const wave = Math.sin(time * 4 + c * 0.9 + r * 1.1) * 3;
               ctx.strokeStyle = `rgba(170, 245, 255, ${a * 0.65})`;
               ctx.lineWidth = 1;
               ctx.beginPath();
-              ctx.moveTo(x + 8, y + T * 0.5 + wave);
-              ctx.lineTo(x + T - 8, y + T * 0.5 - wave);
+              ctx.moveTo(x + 8, y + T_SIZE * 0.5 + wave);
+              ctx.lineTo(x + T_SIZE - 8, y + T_SIZE * 0.5 - wave);
               ctx.stroke();
             }
           }
 
-          // Environmental layers: Thermal (Heat)
           const h = g.heat[idx];
           if (h > 5) {
             const a = clamp(h / 100, 0.08, 0.72);
@@ -2215,25 +2329,23 @@
             ctx.fillStyle = hot
               ? `rgba(255, 76, 30, ${a * 0.78})`
               : `rgba(255, 138, 43, ${a * 0.52})`;
-            ctx.fillRect(x + 1, y + 1, T - 2, T - 2);
+            ctx.fillRect(x + 1, y + 1, T_SIZE - 2, T_SIZE - 2);
             if (hot) {
               ctx.strokeStyle = `rgba(255, 224, 115, ${0.4 + 0.3 * Math.sin(time * 9 + idx)})`;
               ctx.lineWidth = 1.3;
-              ctx.strokeRect(x + 4, y + 4, T - 8, T - 8);
+              ctx.strokeRect(x + 4, y + 4, T_SIZE - 8, T_SIZE - 8);
             }
           }
 
-          // Environmental layers: Steam Mist
           const st = g.steam[idx];
           if (st > 6) {
             const a = clamp(st / 100, 0.05, 0.42);
             ctx.fillStyle = `rgba(215, 250, 255, ${a})`;
             ctx.beginPath();
-            ctx.arc(x + T * 0.5, y + T * 0.5, T * 0.48, 0, Math.PI * 2);
+            ctx.arc(x + T_SIZE * 0.5, y + T_SIZE * 0.5, T_SIZE * 0.48, 0, Math.PI * 2);
             ctx.fill();
           }
 
-          // Environmental layers: Electric Potential
           const ch = g.charge[idx];
           if (ch > 6) {
             const a = clamp(ch / 100, 0.1, 0.8);
@@ -2267,7 +2379,6 @@
       ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
       ctx.fill();
 
-      // Inner spinning diamond
       ctx.strokeStyle = '#c8ffe4';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -2295,7 +2406,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // Inner symbol
         ctx.beginPath();
         if (isCryo) {
           ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
@@ -2324,14 +2434,12 @@
 
         ctx.beginPath();
         if (e.kind === 'stalker') {
-          // Sharp Diamond
           ctx.moveTo(e.r + 3, 0);
           ctx.lineTo(-2, e.r * 0.85);
           ctx.lineTo(-e.r, 0);
           ctx.lineTo(-2, -e.r * 0.85);
           ctx.closePath();
         } else if (e.kind === 'juggernaut') {
-          // Heavy Hexagon
           for (let i = 0; i < 6; i++) {
             const a = i * Math.PI / 3;
             const px = Math.cos(a) * e.r, py = Math.sin(a) * e.r;
@@ -2339,13 +2447,11 @@
           }
           ctx.closePath();
         } else if (e.kind === 'weaver') {
-          // Cryo Triangle
           ctx.moveTo(e.r + 2, 0);
           ctx.lineTo(-e.r * 0.9, e.r * 0.95);
           ctx.lineTo(-e.r * 0.9, -e.r * 0.95);
           ctx.closePath();
         } else {
-          // Tesla Octagon
           for (let i = 0; i < 8; i++) {
             const a = i * Math.PI / 4 + state.time * 0.8;
             const px = Math.cos(a) * e.r, py = Math.sin(a) * e.r;
@@ -2356,14 +2462,12 @@
         ctx.fill();
         ctx.stroke();
 
-        // Glowing core
         ctx.fillStyle = col;
         ctx.beginPath();
         ctx.arc(0, 0, e.r * 0.3, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
-        // Stun halo
         if (e.stun > 0) {
           ctx.strokeStyle = '#d8a6ff';
           ctx.lineWidth = 1.4;
@@ -2372,7 +2476,6 @@
           ctx.stroke();
         }
 
-        // Compact HP bar when damaged
         if (e.hp < e.maxHp) {
           const bw = e.r * 2.1;
           const bx = x - bw * 0.5, by = y - e.r - 9;
@@ -2393,7 +2496,6 @@
       ctx.save();
       ctx.translate(x, y);
 
-      // Diegetic energy ring
       const enFrac = clamp(p.energy / p.maxEnergy, 0, 1);
       ctx.strokeStyle = 'rgba(56, 242, 255, 0.25)';
       ctx.lineWidth = 2;
@@ -2405,7 +2507,6 @@
       ctx.arc(0, 0, p.r + 7, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * enFrac);
       ctx.stroke();
 
-      // Chassis chevron
       ctx.rotate(p.angle);
       const blink = p.invuln > 0 && Math.floor(state.time * 24) % 2 === 0;
       ctx.fillStyle = p.flash > 0 ? '#ff2a6d' : (p.dashTimer > 0 ? '#a8fbff' : '#0b1426');
@@ -2421,7 +2522,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Aim cannon accent
       ctx.fillStyle = '#ff6b2b';
       ctx.fillRect(2, -2, 10, 4);
       ctx.restore();
@@ -2465,7 +2565,6 @@
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
 
-      // Shockwaves
       for (const sw of state.shockwaves) {
         const a = clamp(sw.life / sw.maxLife, 0, 1);
         ctx.strokeStyle = sw.color;
@@ -2476,7 +2575,6 @@
         ctx.stroke();
       }
 
-      // Dynamic jagged lightning arcs
       for (const arc of state.lightningArcs) {
         const a = clamp(arc.life / arc.maxLife, 0, 1);
         ctx.strokeStyle = arc.color;
@@ -2491,7 +2589,6 @@
         ctx.stroke();
       }
 
-      // Particles
       for (const pt of state.particles) {
         const a = clamp(pt.life / pt.maxLife, 0, 1);
         ctx.globalAlpha = a;
@@ -2520,13 +2617,12 @@
     drawTacticalOverlay(ctx, state) {
       const p = state.player;
       const m = state.mouse;
+      const tel = T().telemetry;
       ctx.save();
 
-      // Subtle violet tactical tint
       ctx.fillStyle = 'rgba(20, 10, 42, 0.24)';
       ctx.fillRect(0, 0, CONFIG.WORLD_W, CONFIG.WORLD_H);
 
-      // Aim trajectory preview raycast
       const ang = Math.atan2(m.y - p.y, m.x - p.x);
       ctx.strokeStyle = 'rgba(56, 242, 255, 0.65)';
       ctx.setLineDash([6, 6]);
@@ -2536,7 +2632,6 @@
       ctx.lineTo(p.x + Math.cos(ang) * 320, p.y + Math.sin(ang) * 320);
       ctx.stroke();
 
-      // Thermal cone preview
       ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(255, 107, 43, 0.11)';
       ctx.strokeStyle = 'rgba(255, 107, 43, 0.45)';
@@ -2548,7 +2643,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Hover Tile Telemetry Inspector
       const { c, r } = worldToTile(m.x, m.y);
       const idx = tileIdx(c, r);
       const g = state.grid;
@@ -2560,7 +2654,8 @@
       const w = Math.round(g.wet[idx]);
       const ch = Math.round(g.charge[idx]);
       const typeName = ['FLOOR', 'WALL', 'CONDUIT', 'CRACKED'][g.type[idx]];
-      const boxW = 196, boxH = 54;
+      const boxW = currentLang === 'en' ? 232 : 196;
+      const boxH = 54;
       const bx = clamp(m.x + 16, 10, CONFIG.WORLD_W - boxW - 10);
       const by = clamp(m.y - 64, 10, CONFIG.WORLD_H - boxH - 10);
 
@@ -2574,15 +2669,15 @@
       ctx.fillStyle = '#e6f4ff';
       ctx.fillText(`CELL [${c},${r}] ${typeName}`, bx + 8, by + 16);
       ctx.fillStyle = '#ff9c6e';
-      ctx.fillText(`热:${h}`, bx + 8, by + 33);
+      ctx.fillText(`${tel.heat}:${h}`, bx + 8, by + 33);
       ctx.fillStyle = '#38f2ff';
-      ctx.fillText(`液:${w}`, bx + 62, by + 33);
+      ctx.fillText(`${tel.wet}:${w}`, bx + (currentLang === 'en' ? 78 : 62), by + 33);
       ctx.fillStyle = '#d8a6ff';
-      ctx.fillText(`电:${ch}`, bx + 116, by + 33);
+      ctx.fillText(`${tel.charge}:${ch}`, bx + (currentLang === 'en' ? 146 : 116), by + 33);
 
-      let hint = '状态: 稳定';
-      if (g.type[idx] === CONFIG.TILE_CONDUIT || w >= CONFIG.CONDUCTION_WET_THRESH) hint = '⚡ 可传导高压连锁电弧';
-      if (h >= 30 && w >= 18) hint = '💨 临近水热相变气爆阈值!';
+      let hint = tel.stable;
+      if (g.type[idx] === CONFIG.TILE_CONDUIT || w >= CONFIG.CONDUCTION_WET_THRESH) hint = tel.conduct;
+      if (h >= 30 && w >= 18) hint = tel.steamWarn;
       ctx.fillStyle = '#a8c2dc';
       ctx.font = '10px ui-monospace, monospace';
       ctx.fillText(hint, bx + 8, by + 47);
@@ -2600,8 +2695,9 @@
   let state = createInitialState();
   let sim = null;
 
-  // DOM Cache
   const el = {
+    labelHull: document.getElementById('labelHull'),
+    labelFlux: document.getElementById('labelFlux'),
     hpBar: document.getElementById('hpBar'),
     enBar: document.getElementById('enBar'),
     hpText: document.getElementById('hpText'),
@@ -2613,18 +2709,77 @@
     btnPause: document.getElementById('btnPause'),
     btnMute: document.getElementById('btnMute'),
     btnRestart: document.getElementById('btnRestart'),
+    btnLang: document.getElementById('btnLang'),
     pauseBanner: document.getElementById('pauseBanner'),
+    hudBottom: document.getElementById('hudBottom'),
     titleOverlay: document.getElementById('titleOverlay'),
+    titleHeading: document.getElementById('titleHeading'),
+    titleSubtitle: document.getElementById('titleSubtitle'),
+    formulaGrid: document.getElementById('formulaGrid'),
     upgradeOverlay: document.getElementById('upgradeOverlay'),
+    upgradeHeading: document.getElementById('upgradeHeading'),
+    upgradeSubtitle: document.getElementById('upgradeSubtitle'),
     upgradeGrid: document.getElementById('upgradeGrid'),
     gameOverOverlay: document.getElementById('gameOverOverlay'),
+    gameOverHeading: document.getElementById('gameOverHeading'),
     deathReason: document.getElementById('deathReason'),
+    labelFinalScore: document.getElementById('labelFinalScore'),
+    labelFinalSector: document.getElementById('labelFinalSector'),
+    labelBestScore: document.getElementById('labelBestScore'),
     finalScore: document.getElementById('finalScore'),
     finalSector: document.getElementById('finalSector'),
     bestScore: document.getElementById('bestScore'),
     btnStart: document.getElementById('btnStart'),
     btnRetry: document.getElementById('btnRetry')
   };
+
+  function applyLanguage() {
+    const t = T();
+    document.documentElement.lang = t.htmlLang;
+    document.title = t.pageTitle;
+
+    el.labelHull.textContent = t.hull;
+    el.labelFlux.textContent = t.flux;
+    el.btnPause.textContent = t.btnPause;
+    el.btnPause.title = t.btnPauseTitle;
+    el.btnMute.textContent = audio.muted ? t.sfxOff : t.sfxOn;
+    el.btnMute.title = t.btnMuteTitle;
+    el.btnRestart.textContent = t.btnRestart;
+    el.btnRestart.title = t.btnRestartTitle;
+    el.btnLang.textContent = t.btnLangLabel;
+
+    el.pauseBanner.textContent = t.pauseBanner;
+    el.hudBottom.innerHTML = t.hudBottom;
+
+    el.titleHeading.textContent = t.titleHeading;
+    el.titleSubtitle.textContent = t.titleSubtitle;
+    el.formulaGrid.innerHTML = t.formulas.map(f => `
+      <div class="formula-card">
+        <span class="tag ${f.cls}">${f.tag}</span><br>
+        ${f.body}
+      </div>
+    `).join('');
+    el.btnStart.textContent = t.btnStart;
+
+    el.upgradeHeading.textContent = t.upgradeHeading;
+    el.upgradeSubtitle.textContent = t.upgradeSubtitle;
+
+    el.gameOverHeading.textContent = t.gameOverHeading;
+    el.labelFinalScore.textContent = t.finalScore;
+    el.labelFinalSector.textContent = t.finalSector;
+    el.labelBestScore.textContent = t.bestScore;
+    el.btnRetry.textContent = t.btnRetry;
+
+    if (state.mode === 'upgrade' && state.pendingUpgrades.length) {
+      renderUpgradeCards();
+    }
+    if (state.mode === 'gameover') {
+      const reasonText = t.deathReasons[state.deathReasonKey] || t.defaultDeathReason;
+      el.deathReason.textContent = t.deathSummary(reasonText, state.stats);
+    } else {
+      el.deathReason.textContent = t.defaultDeathReason;
+    }
+  }
 
   function getBestScore() {
     try { return Number(localStorage.getItem('volt_pyre_best') || 0); } catch { return 0; }
@@ -2636,11 +2791,12 @@
     } catch {}
   }
 
-  function showUpgradeScreen() {
+  function renderUpgradeCards() {
+    const t = T();
     el.upgradeGrid.innerHTML = '';
-    const shuffled = UPGRADES.slice().sort(() => Math.random() - 0.5).slice(0, 3);
-    for (const u of shuffled) {
-      const curLvl = state.upgrades[u.id] || 0;
+    for (const id of state.pendingUpgrades) {
+      const u = t.upgrades[id];
+      const curLvl = state.upgrades[id] || 0;
       const btn = document.createElement('button');
       btn.className = 'upgrade-card';
       btn.innerHTML = `
@@ -2651,25 +2807,33 @@
       btn.onclick = () => {
         audio.unlock();
         audio.playPortal();
-        state.upgrades[u.id] = curLvl + 1;
-        if (u.id === 'plating') {
+        state.upgrades[id] = curLvl + 1;
+        if (id === 'plating') {
           state.player.maxHp += 25;
           state.player.hp = Math.min(state.player.maxHp, state.player.hp + 25);
         }
         state.sector++;
         state.mode = 'playing';
         state.tacticalPause = false;
+        state.pendingUpgrades = [];
         el.upgradeOverlay.classList.add('hidden');
         generateSector(state);
       };
       el.upgradeGrid.appendChild(btn);
     }
+  }
+
+  function showUpgradeScreen() {
+    state.pendingUpgrades = UPGRADE_IDS.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    renderUpgradeCards();
     el.upgradeOverlay.classList.remove('hidden');
   }
 
   function showGameOverScreen() {
+    const t = T();
     saveBestScore(state.score);
-    el.deathReason.textContent = `熔毁原因：${state.deathReason} | 蒸汽爆破 ${state.stats.steamBlasts} 次 · 连锁电弧 ${state.stats.chains} 次 · 动能撞击 ${state.stats.slams} 次`;
+    const reasonText = t.deathReasons[state.deathReasonKey] || t.defaultDeathReason;
+    el.deathReason.textContent = t.deathSummary(reasonText, state.stats);
     el.finalScore.textContent = state.score;
     el.finalSector.textContent = String(state.sector).padStart(2, '0');
     el.bestScore.textContent = Math.max(getBestScore(), state.score);
@@ -2695,14 +2859,13 @@
     audio.playPause(state.tacticalPause);
   }
 
-  // Initialize title background preview state
+  // Apply detected browser region language on startup
+  applyLanguage();
   sim = new Simulation(state, audio, showUpgradeScreen, showGameOverScreen);
   generateSector(state);
 
-  /* --- Input Listeners & Edge-Case Protection --- */
   window.addEventListener('resize', () => renderer.resize());
 
-  // Blur / Visibility protection: prevents stuck keys & unfair deaths when tabbing away
   const handleBlur = () => {
     if (sim) sim.keys.clear();
     if (state.mode === 'playing') {
@@ -2722,7 +2885,7 @@
 
     if (e.code === 'KeyM') {
       audio.setMuted(!audio.muted);
-      el.btnMute.textContent = audio.muted ? '音效:关' : '音效:开';
+      el.btnMute.textContent = audio.muted ? T().sfxOff : T().sfxOn;
       return;
     }
     if (e.code === 'KeyR' && (state.mode === 'playing' || state.mode === 'gameover')) {
@@ -2769,7 +2932,11 @@
   el.btnMute.onclick = () => {
     audio.unlock();
     audio.setMuted(!audio.muted);
-    el.btnMute.textContent = audio.muted ? '音效:关' : '音效:开';
+    el.btnMute.textContent = audio.muted ? T().sfxOff : T().sfxOn;
+  };
+  el.btnLang.onclick = () => {
+    currentLang = currentLang === 'zh' ? 'en' : 'zh';
+    applyLanguage();
   };
 
   let lastComboStr = '';
@@ -2795,7 +2962,6 @@
     el.pauseBanner.classList.toggle('show', state.tacticalPause && state.mode === 'playing');
   }
 
-  /* --- Main Fixed-Timestep Loop --- */
   let lastTs = performance.now();
   let accumulator = 0;
 
