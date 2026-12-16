@@ -1,0 +1,2826 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VOLT-PYRE // 电烬协议</title>
+<style>
+  :root {
+    --bg: #05070c;
+    --panel: rgba(9, 13, 24, 0.86);
+    --border: rgba(76, 201, 240, 0.28);
+    --cyan: #38f2ff;
+    --amber: #ff6b2b;
+    --violet: #b967ff;
+    --crimson: #ff2a6d;
+    --green: #39ff9e;
+    --text: #e6f4ff;
+    --muted: #7f95b0;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  #app {
+    position: relative; width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 45%, #0c1324 0%, #05070c 72%);
+  }
+  canvas {
+    display: block;
+    cursor: crosshair;
+    box-shadow: 0 0 60px rgba(0, 0, 0, 0.85), 0 0 2px rgba(56, 242, 255, 0.35);
+    border: 1px solid rgba(56, 242, 255, 0.18);
+    border-radius: 6px;
+  }
+  /* HUD */
+  .hud-top {
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+    width: min(960px, calc(100vw - 24px));
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 14px; border-radius: 8px;
+    background: var(--panel); border: 1px solid var(--border);
+    backdrop-filter: blur(8px); pointer-events: none; z-index: 10;
+  }
+  .hud-group { display: flex; align-items: center; gap: 14px; }
+  .bar-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 140px; }
+  .bar-label {
+    display: flex; justify-content: space-between; font-size: 11px;
+    letter-spacing: 0.08em; color: var(--muted);
+  }
+  .bar-track {
+    height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .bar-fill { height: 100%; width: 100%; transition: width 0.08s linear; }
+  .bar-hp { background: linear-gradient(90deg, #ff2a6d, #ff7096); box-shadow: 0 0 10px #ff2a6d; }
+  .bar-en { background: linear-gradient(90deg, #00b4d8, #38f2ff); box-shadow: 0 0 10px #38f2ff; }
+  .stat-pill {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 2px 10px; border-left: 1px solid rgba(255,255,255,0.1);
+  }
+  .stat-pill span:first-child { font-size: 10px; color: var(--muted); letter-spacing: 0.1em; }
+  .stat-pill span:last-child { font-size: 15px; font-weight: 700; color: var(--text); }
+  #comboBadge {
+    color: var(--amber); text-shadow: 0 0 12px rgba(255, 107, 43, 0.8);
+    transition: transform 0.12s cubic-bezier(0.2, 1.5, 0.4, 1);
+  }
+  .hud-controls { pointer-events: auto; display: flex; gap: 6px; }
+  .icon-btn {
+    background: rgba(255,255,255,0.05); color: var(--text);
+    border: 1px solid rgba(255,255,255,0.16); border-radius: 5px;
+    padding: 5px 9px; font-family: inherit; font-size: 11px; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .icon-btn:hover { border-color: var(--cyan); color: var(--cyan); background: rgba(56,242,255,0.1); }
+  .icon-btn.active { border-color: var(--amber); color: var(--amber); background: rgba(255,107,43,0.15); }
+
+  .hud-bottom {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    padding: 6px 14px; border-radius: 999px;
+    background: rgba(8, 12, 22, 0.78); border: 1px solid rgba(255,255,255,0.1);
+    font-size: 11px; color: var(--muted); letter-spacing: 0.04em;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+    pointer-events: none; z-index: 10; white-space: nowrap;
+  }
+  .hud-bottom b { color: var(--cyan); font-weight: 700; }
+  .hud-bottom .k-amber { color: var(--amber); }
+  .hud-bottom .k-violet { color: var(--violet); }
+
+  /* Overlays / Modals */
+  .overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(4, 7, 14, 0.78); backdrop-filter: blur(6px);
+    z-index: 30; opacity: 1; transition: opacity 0.2s ease;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .modal {
+    width: min(680px, calc(100vw - 32px));
+    background: linear-gradient(160deg, rgba(14, 21, 38, 0.96), rgba(7, 10, 18, 0.98));
+    border: 1px solid rgba(56, 242, 255, 0.35);
+    border-radius: 12px; padding: 28px 30px;
+    box-shadow: 0 20px 70px rgba(0, 0, 0, 0.8), 0 0 35px rgba(56, 242, 255, 0.12);
+  }
+  .title-glow {
+    margin: 0 0 6px; font-size: 32px; letter-spacing: 0.14em; font-weight: 800;
+    background: linear-gradient(90deg, var(--cyan), #ffffff 48%, var(--amber));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .subtitle { margin: 0 0 20px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .formula-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 10px; margin-bottom: 22px;
+  }
+  .formula-card {
+    padding: 11px 12px; border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    font-size: 12px; line-height: 1.45;
+  }
+  .formula-card .tag {
+    display: inline-block; font-size: 10px; font-weight: 700;
+    padding: 2px 6px; border-radius: 4px; margin-bottom: 6px;
+  }
+  .tag-elec { background: rgba(185, 103, 255, 0.2); color: #d8a6ff; border: 1px solid rgba(185,103,255,0.4); }
+  .tag-steam { background: rgba(56, 242, 255, 0.16); color: var(--cyan); border: 1px solid rgba(56,242,255,0.4); }
+  .tag-slam { background: rgba(255, 107, 43, 0.18); color: #ff9c6e; border: 1px solid rgba(255,107,43,0.4); }
+  .btn-primary {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 13px 20px; border-radius: 8px;
+    border: 1px solid var(--cyan);
+    background: linear-gradient(90deg, rgba(56, 242, 255, 0.2), rgba(185, 103, 255, 0.2));
+    color: #fff; font-family: inherit; font-size: 15px; font-weight: 700;
+    letter-spacing: 0.12em; cursor: pointer;
+    box-shadow: 0 0 24px rgba(56, 242, 255, 0.22);
+    transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    background: linear-gradient(90deg, rgba(56, 242, 255, 0.34), rgba(185, 103, 255, 0.34));
+    box-shadow: 0 0 32px rgba(56, 242, 255, 0.42);
+  }
+  .upgrade-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px;
+  }
+  @media (max-width: 640px) { .upgrade-grid { grid-template-columns: 1fr; } }
+  .upgrade-card {
+    text-align: left; padding: 14px; border-radius: 8px; cursor: pointer;
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(56,242,255,0.22);
+    color: var(--text); font-family: inherit;
+    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  }
+  .upgrade-card:hover {
+    transform: translateY(-3px); border-color: var(--cyan);
+    background: rgba(56, 242, 255, 0.1);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+  }
+  .upgrade-card h3 { margin: 0 0 6px; font-size: 14px; color: var(--cyan); }
+  .upgrade-card p { margin: 0; font-size: 12px; color: #b9cde2; line-height: 1.5; }
+  .upgrade-card .lvl { font-size: 10px; color: var(--amber); margin-bottom: 6px; display: block; }
+  .summary-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 22px;
+  }
+  .summary-box {
+    padding: 12px; border-radius: 8px; text-align: center;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+  }
+  .summary-box .k { font-size: 11px; color: var(--muted); }
+  .summary-box .v { font-size: 22px; font-weight: 800; color: var(--cyan); margin-top: 4px; }
+  .pause-banner {
+    position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+    padding: 5px 16px; border-radius: 999px;
+    background: rgba(185, 103, 255, 0.2); border: 1px solid var(--violet);
+    color: #ecd6ff; font-size: 12px; font-weight: 700; letter-spacing: 0.14em;
+    pointer-events: none; z-index: 15; display: none;
+    box-shadow: 0 0 20px rgba(185, 103, 255, 0.35);
+  }
+  .pause-banner.show { display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud-top">
+    <div class="hud-group">
+      <div class="bar-wrap">
+        <div class="bar-label"><span>HULL 护甲</span><span id="hpText">100/100</span></div>
+        <div class="bar-track"><div id="hpBar" class="bar-fill bar-hp"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-label"><span>FLUX 能量</span><span id="enText">100/100</span></div>
+        <div class="bar-track"><div id="enBar" class="bar-fill bar-en"></div></div>
+      </div>
+    </div>
+    <div class="hud-group">
+      <div class="stat-pill"><span>SECTOR</span><span id="sectorText">01</span></div>
+      <div class="stat-pill"><span>HOSTILES</span><span id="enemyText">0</span></div>
+      <div class="stat-pill"><span>COMBO</span><span id="comboBadge">x1.0</span></div>
+      <div class="stat-pill"><span>SCORE</span><span id="scoreText">0</span></div>
+    </div>
+    <div class="hud-controls">
+      <button id="btnPause" class="icon-btn" title="战术暂停 [SPACE]">战术暂停</button>
+      <button id="btnMute" class="icon-btn" title="音效开关 [M]">音效:开</button>
+      <button id="btnRestart" class="icon-btn" title="重新开始 [R]">重置</button>
+    </div>
+  </div>
+
+  <div id="pauseBanner" class="pause-banner">TACTICAL PAUSE // 战术冻结 — 悬停查看网格热电参数，点击任意技能直接解除并释放</div>
+
+  <div class="hud-bottom">
+    <span><b>WASD</b> 推进</span>
+    <span><b>左键</b> 电弧轨炮(导电)</span>
+    <span><b class="k-amber">右键/E</b> 热熔冲击(高热+击退)</span>
+    <span><b>SHIFT</b> 液氮闪避(铺设导电液)</span>
+    <span><b class="k-violet">SPACE</b> 战术暂停</span>
+    <span><b>R</b> 重置</span>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="titleOverlay" class="overlay">
+    <div class="modal">
+      <h1 class="title-glow">VOLT-PYRE // 电烬协议</h1>
+      <p class="subtitle">实时暂停制涌现物理战术 Roguelike。你的每一次攻击与位移都会永久改写战场热力与导电网格——敌我共享完全相同的物理法则。</p>
+      <div class="formula-grid">
+        <div class="formula-card">
+          <span class="tag tag-elec">⚡ 连锁导电 + 焦耳热</span><br>
+          <b>电弧</b>击中液氮池或金属导轨将瞬时连锁全网并麻痹目标，同时产生焦耳热。
+        </div>
+        <div class="formula-card">
+          <span class="tag tag-steam">💨 水热相变 = 蒸汽爆破</span><br>
+          <b>高温</b>与<b>液氮</b>在同一格相遇将瞬间气爆，释放剧烈冲击波并震碎裂墙。
+        </div>
+        <div class="formula-card">
+          <span class="tag tag-slam">💥 湿面滑行 + 动能重创</span><br>
+          液氮表面摩擦骤降，借热熔波或蒸汽将敌人/反应罐狠狠撞向墙壁或彼此！
+        </div>
+      </div>
+      <button id="btnStart" class="btn-primary">启动神经链路 // DEPLOY</button>
+    </div>
+  </div>
+
+  <!-- Upgrade Overlay -->
+  <div id="upgradeOverlay" class="overlay hidden">
+    <div class="modal">
+      <h2 class="title-glow" style="font-size:24px;">SECTOR CLEARED // 模组重构</h2>
+      <p class="subtitle">扇区净化完成，护甲已修复 +25。选择一项底层物理协议强化以进入下一扇区：</p>
+      <div id="upgradeGrid" class="upgrade-grid"></div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameOverOverlay" class="overlay hidden">
+    <div class="modal">
+      <h2 class="title-glow" style="font-size:26px;">SIGNAL LOST // 机体熔毁</h2>
+      <p class="subtitle" id="deathReason">护甲归零。环境热电反应记录已归档。</p>
+      <div class="summary-row">
+        <div class="summary-box"><div class="k">最终得分</div><div class="v" id="finalScore">0</div></div>
+        <div class="summary-box"><div class="k">抵达扇区</div><div class="v" id="finalSector">01</div></div>
+        <div class="summary-box"><div class="k">历史最高</div><div class="v" id="bestScore">0</div></div>
+      </div>
+      <button id="btnRetry" class="btn-primary">重新部署 // REDEPLOY [R]</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ============================================================================
+   * 1. ENGINE CONSTANTS & UPGRADE DEFINITIONS
+   * ========================================================================== */
+  const CONFIG = {
+    COLS: 24,
+    ROWS: 15,
+    TILE: 40,
+    WORLD_W: 960,
+    WORLD_H: 600,
+    FIXED_DT: 1 / 60,
+    MAX_ACCUM: 0.1,
+    TILE_FLOOR: 0,
+    TILE_WALL: 1,
+    TILE_CONDUIT: 2,
+    TILE_CRACKED: 3,
+    STEAM_HEAT_THRESH: 42,
+    STEAM_WET_THRESH: 28,
+    CONDUCTION_WET_THRESH: 14,
+    CONDUCTION_STEAM_THRESH: 20,
+    BURN_HEAT_THRESH: 60,
+    SLAM_SPEED_THRESH: 245
+  };
+
+  const UPGRADES = [
+    {
+      id: 'superconductor',
+      name: '超导共振线圈',
+      desc: '连锁电弧传导上限 +6 格，电击伤害 +25%，并略微提升焦耳热转化率。'
+    },
+    {
+      id: 'hypersteam',
+      name: '超临界蒸汽阀',
+      desc: '水热相变蒸汽爆破半径 +30%，击退冲量 +35%，对裂墙破坏力翻倍。'
+    },
+    {
+      id: 'cryothrust',
+      name: '深冷液氮喷口',
+      desc: '液氮闪避冷却 -22%，能量消耗降低，铺设的导电液池更宽更持久。'
+    },
+    {
+      id: 'kineticamp',
+      name: '动能撞击增幅',
+      desc: '撞墙与刚体互撞动能伤害 +45%，电弧与热熔冲击击退力度 +25%。'
+    },
+    {
+      id: 'siphon',
+      name: '熵增回能炉',
+      desc: '每次触发蒸汽爆破、连锁导电或动能撞墙，额外恢复 +12 能量与 +2 护甲。'
+    },
+    {
+      id: 'prism',
+      name: '棱镜电弧分裂',
+      desc: '电弧轨炮命中导电格或目标时，额外折射出 2 道微型电弧飞弹。'
+    },
+    {
+      id: 'plating',
+      name: '相变绝缘装甲',
+      desc: '最大护甲 +25（立即生效），自身承受环境高温与导电反伤降低 55%。'
+    },
+    {
+      id: 'overclock',
+      name: '战术冻结超频',
+      desc: '在战术暂停期间释放的首个技能伤害与热/电注入量提升 +45%。'
+    }
+  ];
+
+  const clamp = (v, lo, hi) => v < lo ? lo : (v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const dist2 = (ax, ay, bx, by) => (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
+  const rand = (lo, hi) => lo + Math.random() * (hi - lo);
+  const randInt = (lo, hi) => Math.floor(rand(lo, hi + 1));
+
+  /* ============================================================================
+   * 2. PROCEDURAL WEB AUDIO ENGINE (Zero external audio assets)
+   * ========================================================================== */
+  class AudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.noiseBuf = null;
+      this.muted = false;
+    }
+
+    unlock() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -14;
+        comp.knee.value = 18;
+        comp.ratio.value = 8;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.12;
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.muted ? 0 : 0.42;
+        this.master.connect(comp);
+        comp.connect(this.ctx.destination);
+
+        // Pre-bake 1s white noise buffer
+        const sr = this.ctx.sampleRate;
+        this.noiseBuf = this.ctx.createBuffer(1, sr, sr);
+        const data = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < sr; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+
+    setMuted(m) {
+      this.muted = m;
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(m ? 0 : 0.42, this.ctx.currentTime, 0.02);
+      }
+    }
+
+    _ok() { return !this.muted && this.ctx && this.ctx.state === 'running'; }
+
+    playArc(combo = 1, overclock = false) {
+      if (!this._ok()) return;
+      const t = this.ctx.currentTime;
+      const pitchMult = 1 + Math.min(combo - 1, 5) * 0.09;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = overclock ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(920 * pitchMult, t);
+      osc.frequency.exponentialRampToValueAtTime(170 * pitchMult, t + 0.13);
+      gain.gain.setValueAtTime(0.24, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      osc.connect(gain); gain.connect(this.master);
+      osc.start(t); osc.stop(t + 0.15);
+
+      // Electric transient crackle
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'highpass'; filt.frequency.value = 2800;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.14, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      src.connect(filt); filt.connect(ng); ng.connect(this.master);
+      src.start(t); src.stop(t + 0.08);
+    }
+
+    playThermal(overclock = false) {
+      if (!this._ok()) return;
+      const t = this.ctx.currentTime;
+      // Sub thump
+      const osc = this.ctx.createOscillator();
+      const og = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(overclock ? 190 : 155, t);
+      osc.frequency.exponentialRampToValueAtTime(34, t + 0.24);
+      og.gain.setValueAtTime(0.42, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+      osc.connect(og); og.connect(this.master);
+      osc.start(t); osc.stop(t + 0.27);
+
+      // Fiery sweep noise
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(1900, t);
+      filt.frequency.exponentialRampToValueAtTime(220, t + 0.26);
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.32, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      src.connect(filt); filt.connect(ng); ng.connect(this.master);
+      src.start(t); src.stop(t + 0.29);
+    }
+
+    playDash() {
+      if (!this._ok()) return;
+      const t = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.Q.value = 3.5;
+      filt.frequency.setValueAtTime(600, t);
+      filt.frequency.exponentialRampToValueAtTime(3200, t + 0.14);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.24, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      src.connect(filt); filt.connect(g); g.connect(this.master);
+      src.start(t); src.stop(t + 0.17);
+
+      const osc = this.ctx.createOscillator();
+      const og = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1320, t);
+      osc.frequency.exponentialRampToValueAtTime(2200, t + 0.11);
+      og.gain.setValueAtTime(0.09, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      osc.connect(og); og.connect(this.master);
+      osc.start(t); osc.stop(t + 0.13);
+    }
+
+    playSteamBlast(intensity = 1) {
+      if (!this._ok()) return;
+      const t = this.ctx.currentTime;
+      const amp = clamp(intensity, 0.7, 1.5);
+      // Pressure pop
+      const osc = this.ctx.createOscillator();
+      const og = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(140 * amp, t);
+      osc.frequency.exponentialRampToValueAtTime(28, t + 0.22);
+      og.gain.setValueAtTime(0.42 * amp, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(og); og.connect(this.master);
+      osc.start(t); osc.stop(t + 0.25);
+
+      // High-pressure hiss
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.Q.value = 1.6;
+      filt.frequency.setValueAtTime(3800, t);
+      filt.frequency.exponentialRampToValueAtTime(750, t + 0.34);
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.32 * amp, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+      src.connect(filt); filt.connect(ng); ng.connect(this.master);
+      src.start(t); src.stop(t + 0.37);
+    }
+
+    playChainZap(hops = 3, combo = 1) {
+      if (!this._ok()) return;
+      const t = this.ctx.currentTime;
+      const steps = clamp(Math.ceil(hops / 3), 2, 6);
+      const base = 360 + Math.min(combo, 6) * 55;
+      for (let i = 0; i < steps; i++) {
+        const dt = i * 0.028;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(base * Math.pow(1.16, i), t + dt);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.7, t + dt + 0.06);
+        g.gain.setValueAtTime(0.11, t + dt);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.065);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t + dt); osc.stop(t + dt + 0.07);
+      }
+    }
+
+    playSlam(speed = 350) {
+      if (!this._ok()) return;
+      const t = this.ctx.currentTime;
+      const k = clamp((speed - 200) / 380, 0.3, 1.3);
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(115 + k * 60, t);
+      osc.frequency.exponentialRampToValueAtTime(32, t + 0.14);
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'lowpass'; filt.frequency.value = 520;
+      g.gain.setValueAtTime(0.28 * k, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      osc.connect(filt); filt.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 0.16);
+    }
+
+    playKill(combo = 1) {
+      if (!this._ok()) return;
+      const t = this.ctx.currentTime;
+      const f = 440 * Math.pow(1.06, Math.min(combo, 12));
+      [f, f * 1.5].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t + idx * 0.04);
+        g.gain.setValueAtTime(0.15, t + idx * 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.04 + 0.18);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t + idx * 0.04); osc.stop(t + idx * 0.04 + 0.19);
+      });
+    }
+
+    playHurt() {
+      if (!this._ok()) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(180, t);
+      osc.frequency.linearRampToValueAtTime(65, t + 0.2);
+      g.gain.setValueAtTime(0.3, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 0.23);
+    }
+
+    playPause(isPaused) {
+      if (!this._ok()) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(isPaused ? 680 : 340, t);
+      osc.frequency.exponentialRampToValueAtTime(isPaused ? 310 : 720, t + 0.12);
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 0.14);
+    }
+
+    playPortal() {
+      if (!this._ok()) return;
+      const t = this.ctx.currentTime;
+      [330, 440, 554, 659].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t + i * 0.055);
+        g.gain.setValueAtTime(0.14, t + i * 0.055);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.055 + 0.35);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t + i * 0.055); osc.stop(t + i * 0.055 + 0.36);
+      });
+    }
+  }
+
+  /* ============================================================================
+   * 3. PURE DATA STATE & PCG MAP GENERATOR (With BFS Reachability Verification)
+   * ========================================================================== */
+  const GRID_SIZE = CONFIG.COLS * CONFIG.ROWS;
+  const tileIdx = (c, r) => r * CONFIG.COLS + c;
+  const worldToTile = (x, y) => ({
+    c: clamp(Math.floor(x / CONFIG.TILE), 0, CONFIG.COLS - 1),
+    r: clamp(Math.floor(y / CONFIG.TILE), 0, CONFIG.ROWS - 1)
+  });
+  const tileCenter = (c, r) => ({
+    x: (c + 0.5) * CONFIG.TILE,
+    y: (r + 0.5) * CONFIG.TILE
+  });
+
+  function createGrid() {
+    return {
+      type: new Uint8Array(GRID_SIZE),
+      heat: new Float32Array(GRID_SIZE),
+      wet: new Float32Array(GRID_SIZE),
+      charge: new Float32Array(GRID_SIZE),
+      steam: new Float32Array(GRID_SIZE),
+      steamCd: new Float32Array(GRID_SIZE),
+      nextHeat: new Float32Array(GRID_SIZE),
+      nextWet: new Float32Array(GRID_SIZE),
+      visited: new Uint8Array(GRID_SIZE)
+    };
+  }
+
+  function createInitialState() {
+    return {
+      mode: 'title', // title | playing | upgrade | gameover
+      sector: 1,
+      score: 0,
+      combo: 1,
+      comboTimer: 0,
+      tacticalPause: false,
+      systemPaused: false,
+      overclockReady: false,
+      deathReason: '',
+      time: 0,
+      hitStop: 0,
+      shake: 0,
+      shakeX: 0,
+      shakeY: 0,
+      shakeAngle: 0,
+      upgrades: {},
+      grid: createGrid(),
+      player: {
+        x: 100, y: 300, prevX: 100, prevY: 300,
+        vx: 0, vy: 0, r: 14, mass: 1.2,
+        angle: 0, hp: 100, maxHp: 100,
+        energy: 100, maxEnergy: 100,
+        arcCd: 0, thermalCd: 0, dashCd: 0,
+        dashTimer: 0, invuln: 0, flash: 0, burnTick: 0
+      },
+      enemies: [],
+      barrels: [],
+      projectiles: [],
+      particles: [],
+      shockwaves: [],
+      lightningArcs: [],
+      floatingTexts: [],
+      portal: { active: false, x: 840, y: 300, r: 24, pulse: 0 },
+      mouse: { x: 480, y: 300, inside: false },
+      stats: { kills: 0, steamBlasts: 0, chains: 0, slams: 0 }
+    };
+  }
+
+  function isSolidTile(type) {
+    return type === CONFIG.TILE_WALL || type === CONFIG.TILE_CRACKED;
+  }
+
+  function generateSector(state) {
+    const g = state.grid;
+    const { COLS, ROWS, TILE_FLOOR, TILE_WALL, TILE_CONDUIT, TILE_CRACKED } = CONFIG;
+    const spawnC = 2, spawnR = Math.floor(ROWS / 2);
+
+    let reachableTiles = [];
+    let success = false;
+
+    for (let attempt = 0; attempt < 25; attempt++) {
+      g.type.fill(TILE_FLOOR);
+      g.heat.fill(0);
+      g.wet.fill(0);
+      g.charge.fill(0);
+      g.steam.fill(0);
+      g.steamCd.fill(0);
+
+      // Outer border walls
+      for (let c = 0; c < COLS; c++) {
+        g.type[tileIdx(c, 0)] = TILE_WALL;
+        g.type[tileIdx(c, ROWS - 1)] = TILE_WALL;
+      }
+      for (let r = 0; r < ROWS; r++) {
+        g.type[tileIdx(0, r)] = TILE_WALL;
+        g.type[tileIdx(COLS - 1, r)] = TILE_WALL;
+      }
+
+      // Procedural pillars & tactical cover (mix of solid and cracked walls)
+      const pillarCount = 8 + Math.min(state.sector, 6);
+      for (let i = 0; i < pillarCount; i++) {
+        const pc = randInt(4, COLS - 4);
+        const pr = randInt(2, ROWS - 3);
+        const w = Math.random() < 0.45 ? 2 : 1;
+        const h = Math.random() < 0.45 ? 2 : 1;
+        const t = Math.random() < 0.48 ? TILE_CRACKED : TILE_WALL;
+        for (let dc = 0; dc < w; dc++) {
+          for (let dr = 0; dr < h; dr++) {
+            const cc = pc + dc, rr = pr + dr;
+            if (cc > 1 && cc < COLS - 2 && rr > 1 && rr < ROWS - 2) {
+              g.type[tileIdx(cc, rr)] = t;
+            }
+          }
+        }
+      }
+
+      // Clear guaranteed 3x3 player spawn safe zone
+      for (let dc = -1; dc <= 1; dc++) {
+        for (let dr = -1; dr <= 1; dr++) {
+          g.type[tileIdx(spawnC + dc, spawnR + dr)] = TILE_FLOOR;
+        }
+      }
+
+      // BFS Flood-Fill reachability check from player spawn
+      g.visited.fill(0);
+      const q = [tileIdx(spawnC, spawnR)];
+      g.visited[q[0]] = 1;
+      reachableTiles = [];
+      let head = 0;
+      while (head < q.length) {
+        const cur = q[head++];
+        const cc = cur % COLS;
+        const cr = (cur - cc) / COLS;
+        reachableTiles.push({ c: cc, r: cr, idx: cur });
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        for (let d = 0; d < 4; d++) {
+          const nc = cc + dirs[d][0], nr = cr + dirs[d][1];
+          if (nc <= 0 || nc >= COLS - 1 || nr <= 0 || nr >= ROWS - 1) continue;
+          const ni = tileIdx(nc, nr);
+          if (!g.visited[ni] && !isSolidTile(g.type[ni])) {
+            g.visited[ni] = 1;
+            q.push(ni);
+          }
+        }
+      }
+
+      // Fill unreachable floor pockets as solid walls (Anti-Softlock guarantee)
+      for (let r = 1; r < ROWS - 1; r++) {
+        for (let c = 1; c < COLS - 1; c++) {
+          const idx = tileIdx(c, r);
+          if (!isSolidTile(g.type[idx]) && !g.visited[idx]) {
+            g.type[idx] = TILE_WALL;
+          }
+        }
+      }
+
+      if (reachableTiles.length >= 175) {
+        success = true;
+        break;
+      }
+    }
+
+    // Guaranteed fallback open arena if all random attempts failed
+    if (!success) {
+      g.type.fill(TILE_FLOOR);
+      reachableTiles = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const idx = tileIdx(c, r);
+          if (c === 0 || c === COLS - 1 || r === 0 || r === ROWS - 1) {
+            g.type[idx] = TILE_WALL;
+          } else {
+            reachableTiles.push({ c, r, idx });
+          }
+        }
+      }
+    }
+
+    // Carve conductive metal circuit lines across reachable floor
+    const conduitLanes = 2 + (state.sector % 2);
+    for (let l = 0; l < conduitLanes; l++) {
+      let cc = randInt(5, COLS - 5);
+      let rr = randInt(2, ROWS - 3);
+      let dir = Math.random() < 0.5 ? [1, 0] : [0, 1];
+      for (let step = 0; step < 12; step++) {
+        if (cc > 1 && cc < COLS - 1 && rr > 1 && rr < ROWS - 1) {
+          const idx = tileIdx(cc, rr);
+          if (g.type[idx] === TILE_FLOOR) g.type[idx] = TILE_CONDUIT;
+        }
+        if (Math.random() < 0.28) dir = dir[0] !== 0 ? [0, Math.random() < 0.5 ? 1 : -1] : [Math.random() < 0.5 ? 1 : -1, 0];
+        cc = clamp(cc + dir[0], 2, COLS - 3);
+        rr = clamp(rr + dir[1], 2, ROWS - 3);
+      }
+    }
+
+    // Seed environmental pools (coolant puddles & thermal vents) far from player
+    const farTiles = reachableTiles.filter(t => Math.hypot(t.c - spawnC, t.r - spawnR) >= 5.5);
+    const seedCount = 3 + Math.min(state.sector, 4);
+    for (let i = 0; i < seedCount && farTiles.length > 0; i++) {
+      const pick = farTiles[randInt(0, farTiles.length - 1)];
+      const isWet = i % 2 === 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nc = pick.c + dc, nr = pick.r + dr;
+          if (nc > 0 && nc < COLS - 1 && nr > 0 && nr < ROWS - 1) {
+            const ni = tileIdx(nc, nr);
+            if (!isSolidTile(g.type[ni])) {
+              if (isWet) g.wet[ni] = Math.max(g.wet[ni], rand(55, 85));
+              else g.heat[ni] = Math.max(g.heat[ni], rand(55, 82));
+            }
+          }
+        }
+      }
+    }
+
+    // Position player safely
+    const sp = tileCenter(spawnC, spawnR);
+    state.player.x = state.player.prevX = sp.x;
+    state.player.y = state.player.prevY = sp.y;
+    state.player.vx = 0;
+    state.player.vy = 0;
+    state.player.invuln = 0.8;
+    state.player.energy = state.player.maxEnergy;
+
+    // Clear dynamic lists
+    state.enemies.length = 0;
+    state.barrels.length = 0;
+    state.projectiles.length = 0;
+    state.particles.length = 0;
+    state.shockwaves.length = 0;
+    state.lightningArcs.length = 0;
+
+    // Shuffle candidate spawn tiles far from player
+    const candidates = farTiles.slice();
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = randInt(0, i);
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+
+    // Place Volatile Barrels (Cryo & Pyro canisters)
+    const barrelCount = Math.min(candidates.length, 4 + Math.min(state.sector, 3));
+    let cursor = 0;
+    for (let i = 0; i < barrelCount && cursor < candidates.length; i++, cursor++) {
+      const t = candidates[cursor];
+      const pos = tileCenter(t.c, t.r);
+      state.barrels.push({
+        id: 'b_' + i + '_' + state.sector,
+        kind: i % 2 === 0 ? 'cryo' : 'pyro',
+        x: pos.x, y: pos.y, prevX: pos.x, prevY: pos.y,
+        vx: 0, vy: 0, r: 13, mass: 0.9,
+        hp: 26, maxHp: 26, exploded: false, flash: 0
+      });
+    }
+
+    // Spawn Enemies (strictly fixed budget per sector -> prevents infinite farming)
+    const enemyCount = Math.min(13, 3 + Math.floor(state.sector * 1.45));
+    const hpScale = 1 + 0.18 * (state.sector - 1);
+    const pool = ['stalker', 'juggernaut', 'weaver'];
+    if (state.sector >= 2) pool.push('prism');
+
+    for (let i = 0; i < enemyCount && cursor < candidates.length; i++, cursor++) {
+      const t = candidates[cursor];
+      const pos = tileCenter(t.c, t.r);
+      const kind = pool[(i + state.sector) % pool.length];
+      state.enemies.push(createEnemy(kind, pos.x, pos.y, hpScale, i));
+    }
+
+    // Choose Exit Portal location (farthest reachable tile from player spawn)
+    let bestPortal = reachableTiles[reachableTiles.length - 1];
+    let bestDist = -1;
+    for (const t of reachableTiles) {
+      const d = Math.hypot(t.c - spawnC, t.r - spawnR);
+      if (d > bestDist && t.c >= COLS - 6) {
+        bestDist = d;
+        bestPortal = t;
+      }
+    }
+    const pPos = tileCenter(bestPortal.c, bestPortal.r);
+    state.portal = { active: false, x: pPos.x, y: pPos.y, r: 24, pulse: 0 };
+  }
+
+  function createEnemy(kind, x, y, hpScale, idx) {
+    const base = {
+      stalker:    { hp: 52, r: 13, mass: 1.0, speed: 175, color: '#38f2ff', score: 120 },
+      juggernaut: { hp: 115, r: 18, mass: 2.6, speed: 105, color: '#ff6b2b', score: 220 },
+      weaver:     { hp: 62, r: 14, mass: 1.1, speed: 135, color: '#4ea8ff', score: 150 },
+      prism:      { hp: 88, r: 16, mass: 1.8, speed: 68,  color: '#b967ff', score: 200 }
+    }[kind];
+
+    return {
+      id: 'e_' + idx + '_' + Math.random().toString(36).slice(2, 6),
+      kind,
+      x, y, prevX: x, prevY: y,
+      vx: 0, vy: 0,
+      r: base.r, mass: base.mass, speed: base.speed, color: base.color,
+      scoreVal: base.score,
+      hp: Math.round(base.hp * hpScale),
+      maxHp: Math.round(base.hp * hpScale),
+      angle: 0,
+      cd: rand(0.6, 1.8),
+      stun: 0,
+      flash: 0,
+      burnTick: 0,
+      strafeDir: Math.random() < 0.5 ? 1 : -1
+    };
+  }
+
+  /* ============================================================================
+   * 4. SIMULATION ENGINE (Fixed Timestep, Emergent Grid, Physics, Utility AI)
+   * ========================================================================== */
+  class Simulation {
+    constructor(state, audio, onSectorCleared, onGameOver) {
+      this.state = state;
+      this.audio = audio;
+      this.onSectorCleared = onSectorCleared;
+      this.onGameOver = onGameOver;
+      this.keys = new Set();
+    }
+
+    upg(id) { return this.state.upgrades[id] || 0; }
+
+    addShake(amount) {
+      this.state.shake = Math.min(1.0, this.state.shake + amount);
+    }
+
+    addCombo(step = 0.25) {
+      this.state.combo = Math.min(8.0, +(this.state.combo + step).toFixed(2));
+      this.state.comboTimer = 4.2;
+    }
+
+    spawnText(x, y, text, color = '#ffffff', size = 13) {
+      this.state.floatingTexts.push({
+        x, y, vy: -38, text, color, size, life: 0.95, maxLife: 0.95
+      });
+    }
+
+    spawnParticles(x, y, count, color, speedLo, speedHi, lifeLo = 0.22, lifeHi = 0.55, size = 2.5) {
+      const arr = this.state.particles;
+      for (let i = 0; i < count; i++) {
+        if (arr.length > 420) break;
+        const a = rand(0, Math.PI * 2);
+        const sp = rand(speedLo, speedHi);
+        const life = rand(lifeLo, lifeHi);
+        arr.push({
+          x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          color, size: rand(size * 0.6, size * 1.4), life, maxLife: life
+        });
+      }
+    }
+
+    spawnShockwave(x, y, maxR, color, width = 3) {
+      this.state.shockwaves.push({
+        x, y, r: 8, maxR, color, width, life: 0.34, maxLife: 0.34
+      });
+    }
+
+    onReactionBonus(x, y, label, color) {
+      const s = this.state;
+      this.addCombo(0.35);
+      const siphonLvl = this.upg('siphon');
+      const enGain = 14 + siphonLvl * 12;
+      s.player.energy = Math.min(s.player.maxEnergy, s.player.energy + enGain);
+      if (siphonLvl > 0) {
+        s.player.hp = Math.min(s.player.maxHp, s.player.hp + siphonLvl * 2);
+      }
+      s.score += Math.round(65 * s.combo);
+      this.spawnText(x, y - 14, label, color, 14);
+    }
+
+    /* --- Player Actions (Can execute straight out of Tactical Pause!) --- */
+    fireArcBolt() {
+      const s = this.state;
+      const p = s.player;
+      if (s.mode !== 'playing' || s.systemPaused) return;
+      const cost = 14;
+      if (p.arcCd > 0 || p.energy < cost) return;
+
+      const wasPaused = s.tacticalPause;
+      if (wasPaused) {
+        s.tacticalPause = false;
+        s.overclockReady = this.upg('overclock') > 0;
+      }
+
+      const ocMult = s.overclockReady ? (1 + 0.45 * this.upg('overclock')) : 1;
+      s.overclockReady = false;
+
+      p.energy -= cost;
+      p.arcCd = 0.21;
+      const angle = Math.atan2(s.mouse.y - p.y, s.mouse.x - p.x);
+      p.angle = angle;
+
+      // Subtle recoil
+      p.vx -= Math.cos(angle) * 48;
+      p.vy -= Math.sin(angle) * 48;
+
+      const speed = 780;
+      s.projectiles.push({
+        team: 'player',
+        kind: 'arc',
+        x: p.x + Math.cos(angle) * 18,
+        y: p.y + Math.sin(angle) * 18,
+        prevX: p.x, prevY: p.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 6,
+        dmg: Math.round(20 * ocMult),
+        knock: 220 * (1 + 0.25 * this.upg('kineticamp')),
+        charge: Math.round(78 * ocMult),
+        life: 1.2,
+        canSplit: this.upg('prism') > 0
+      });
+
+      this.audio.playArc(s.combo, ocMult > 1);
+      this.addShake(0.12);
+      this.spawnParticles(p.x + Math.cos(angle) * 18, p.y + Math.sin(angle) * 18, 7, '#38f2ff', 80, 220, 0.12, 0.25, 2.2);
+    }
+
+    fireThermalPulse() {
+      const s = this.state;
+      const p = s.player;
+      if (s.mode !== 'playing' || s.systemPaused) return;
+      const cost = 24;
+      if (p.thermalCd > 0 || p.energy < cost) return;
+
+      if (s.tacticalPause) {
+        s.tacticalPause = false;
+        s.overclockReady = this.upg('overclock') > 0;
+      }
+      const ocMult = s.overclockReady ? (1 + 0.45 * this.upg('overclock')) : 1;
+      s.overclockReady = false;
+
+      p.energy -= cost;
+      p.thermalCd = 0.44;
+      const aim = Math.atan2(s.mouse.y - p.y, s.mouse.x - p.x);
+      p.angle = aim;
+
+      // Recoil impulse
+      p.vx -= Math.cos(aim) * 135;
+      p.vy -= Math.sin(aim) * 135;
+
+      const range = 175;
+      const halfCone = 0.58; // ~66 deg cone
+      const knockBase = 480 * (1 + 0.25 * this.upg('kineticamp')) * ocMult;
+      const heatInject = 72 * ocMult;
+
+      // Inject heat into grid tiles inside cone
+      const g = s.grid;
+      for (let r = 1; r < CONFIG.ROWS - 1; r++) {
+        for (let c = 1; c < CONFIG.COLS - 1; c++) {
+          const idx = tileIdx(c, r);
+          if (isSolidTile(g.type[idx])) continue;
+          const tc = tileCenter(c, r);
+          const dx = tc.x - p.x, dy = tc.y - p.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 22 || d > range) continue;
+          const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - aim), Math.cos(Math.atan2(dy, dx) - aim)));
+          if (da <= halfCone) {
+            const falloff = 1 - (d / range) * 0.45;
+            g.heat[idx] = Math.min(100, g.heat[idx] + heatInject * falloff);
+          }
+        }
+      }
+
+      // Apply thermal blast + heavy kinetic knockback to enemies & barrels
+      const targets = [...s.enemies, ...s.barrels];
+      for (const e of targets) {
+        const dx = e.x - p.x, dy = e.y - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d > range + e.r) continue;
+        const ang = Math.atan2(dy, dx);
+        const da = Math.abs(Math.atan2(Math.sin(ang - aim), Math.cos(ang - aim)));
+        if (da <= halfCone + 0.14) {
+          const factor = 1 - (d / (range + e.r)) * 0.35;
+          const imp = (knockBase * factor) / e.mass;
+          e.vx += Math.cos(ang) * imp;
+          e.vy += Math.sin(ang) * imp;
+          this.damageEntity(e, Math.round(18 * ocMult * factor), '#ff6b2b');
+        }
+      }
+
+      // Cone particle spray
+      for (let i = 0; i < 24; i++) {
+        const a = aim + rand(-halfCone, halfCone);
+        const sp = rand(200, 480);
+        s.particles.push({
+          x: p.x + Math.cos(a) * 16, y: p.y + Math.sin(a) * 16,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          color: Math.random() < 0.5 ? '#ff6b2b' : '#ffcc4d',
+          size: rand(2.5, 5.2), life: rand(0.18, 0.36), maxLife: 0.36
+        });
+      }
+
+      this.audio.playThermal(ocMult > 1);
+      this.addShake(0.28);
+    }
+
+    triggerCryoDash() {
+      const s = this.state;
+      const p = s.player;
+      if (s.mode !== 'playing' || s.systemPaused) return;
+      const cryoLvl = this.upg('cryothrust');
+      const cost = Math.max(10, 20 - cryoLvl * 3);
+      if (p.dashCd > 0 || p.energy < cost) return;
+
+      if (s.tacticalPause) {
+        s.tacticalPause = false;
+        s.overclockReady = this.upg('overclock') > 0;
+      }
+
+      p.energy -= cost;
+      p.dashCd = Math.max(0.24, 0.55 * Math.pow(0.78, cryoLvl));
+      p.dashTimer = 0.17;
+      p.invuln = Math.max(p.invuln, 0.24);
+
+      // Determine dash vector: movement keys if pressed, else toward cursor
+      let dx = 0, dy = 0;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) dy -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) dy += 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) dx -= 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) dx += 1;
+
+      let ang;
+      if (dx !== 0 || dy !== 0) ang = Math.atan2(dy, dx);
+      else ang = Math.atan2(s.mouse.y - p.y, s.mouse.x - p.x);
+
+      p.vx = Math.cos(ang) * 620;
+      p.vy = Math.sin(ang) * 620;
+
+      // Immediately deposit coolant at origin
+      this.depositCoolant(p.x, p.y, 75 + cryoLvl * 15, cryoLvl > 0 ? 1 : 0);
+      this.audio.playDash();
+      this.spawnParticles(p.x, p.y, 16, '#38f2ff', 60, 210, 0.2, 0.42, 3);
+    }
+
+    depositCoolant(wx, wy, amount, radiusTiles = 0) {
+      const g = this.state.grid;
+      const { c, r } = worldToTile(wx, wy);
+      for (let dr = -radiusTiles; dr <= radiusTiles; dr++) {
+        for (let dc = -radiusTiles; dc <= radiusTiles; dc++) {
+          const nc = c + dc, nr = r + dr;
+          if (nc <= 0 || nc >= CONFIG.COLS - 1 || nr <= 0 || nr >= CONFIG.ROWS - 1) continue;
+          const idx = tileIdx(nc, nr);
+          if (!isSolidTile(g.type[idx])) {
+            const mult = (dc === 0 && dr === 0) ? 1 : 0.65;
+            g.wet[idx] = Math.min(100, g.wet[idx] + amount * mult);
+          }
+        }
+      }
+    }
+
+    /* --- Emergent Subsystem 1: Electrical Conduction BFS + Joule Heating --- */
+    propagateElectricity(startIdx, initialCharge, sourceTeam = 'player') {
+      const s = this.state;
+      const g = s.grid;
+      const { COLS, ROWS } = CONFIG;
+      const scLvl = this.upg('superconductor');
+      const maxHops = 20 + scLvl * 6;
+      const dmgMult = 1 + scLvl * 0.25;
+
+      g.visited.fill(0);
+      const queue = [{ idx: startIdx, chg: initialCharge, parent: -1 }];
+      g.visited[startIdx] = 1;
+
+      const shockedSet = new Set();
+      let hops = 0;
+      let enemiesHit = 0;
+      let head = 0;
+
+      while (head < queue.length && hops < maxHops) {
+        const cur = queue[head++];
+        const i = cur.idx;
+        const chg = cur.chg;
+        hops++;
+
+        g.charge[i] = Math.min(100, Math.max(g.charge[i], chg));
+        // Joule Heating: strong electricity heats up wet tiles -> can trigger secondary Steam Blasts!
+        const jouleRate = 0.40 + scLvl * 0.08;
+        g.heat[i] = Math.min(100, g.heat[i] + chg * jouleRate);
+
+        const cc = i % COLS;
+        const cr = (i - cc) / COLS;
+        const pCur = tileCenter(cc, cr);
+
+        if (cur.parent !== -1) {
+          const pc = cur.parent % COLS;
+          const pr = (cur.parent - pc) / COLS;
+          const pPar = tileCenter(pc, pr);
+          s.lightningArcs.push({
+            x1: pPar.x, y1: pPar.y, x2: pCur.x, y2: pCur.y,
+            life: 0.24, maxLife: 0.24,
+            color: sourceTeam === 'player' ? '#c88cff' : '#ff55a5'
+          });
+        }
+
+        // Shock entities standing near this tile
+        const shockR2 = (CONFIG.TILE * 0.72) ** 2;
+        for (const e of s.enemies) {
+          if (shockedSet.has(e.id)) continue;
+          if (dist2(e.x, e.y, pCur.x, pCur.y) <= shockR2) {
+            shockedSet.add(e.id);
+            enemiesHit++;
+            const dmg = Math.round((15 + chg * 0.24) * dmgMult);
+            this.damageEntity(e, dmg, '#d8a6ff');
+            e.stun = Math.max(e.stun, 0.55);
+          }
+        }
+        for (const b of s.barrels) {
+          if (shockedSet.has(b.id)) continue;
+          if (dist2(b.x, b.y, pCur.x, pCur.y) <= shockR2) {
+            shockedSet.add(b.id);
+            this.damageEntity(b, 18, '#d8a6ff');
+          }
+        }
+        // Shared physics: player also gets shocked if standing on electrified grid (with reduced self-dmg if player-triggered)
+        if (!shockedSet.has('player') && dist2(s.player.x, s.player.y, pCur.x, pCur.y) <= shockR2) {
+          if (hops > 1 || sourceTeam !== 'player') {
+            shockedSet.add('player');
+            const raw = sourceTeam === 'player' ? 7 : 15;
+            this.damagePlayer(raw, true, '高压电网反噬');
+          }
+        }
+
+        // Conduct to 4-neighbors if conductive
+        const isConduit = g.type[i] === CONFIG.TILE_CONDUIT;
+        const decay = isConduit ? 0.95 : 0.87;
+        const nextChg = chg * decay;
+        if (nextChg < 14) continue;
+
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        for (let d = 0; d < 4; d++) {
+          const nc = cc + dirs[d][0], nr = cr + dirs[d][1];
+          if (nc <= 0 || nc >= COLS - 1 || nr <= 0 || nr >= ROWS - 1) continue;
+          const ni = tileIdx(nc, nr);
+          if (g.visited[ni] || isSolidTile(g.type[ni])) continue;
+          const conductive = g.type[ni] === CONFIG.TILE_CONDUIT ||
+                             g.wet[ni] >= CONFIG.CONDUCTION_WET_THRESH ||
+                             g.steam[ni] >= CONFIG.CONDUCTION_STEAM_THRESH;
+          if (conductive) {
+            g.visited[ni] = 1;
+            queue.push({ idx: ni, chg: nextChg, parent: i });
+          }
+        }
+      }
+
+      if (hops >= 3) {
+        this.audio.playChainZap(hops, s.combo);
+        this.addShake(Math.min(0.35, 0.08 + hops * 0.015));
+        if (enemiesHit >= 1 && sourceTeam === 'player') {
+          s.stats.chains++;
+          const pc = startIdx % COLS, pr = (startIdx - pc) / COLS;
+          const pos = tileCenter(pc, pr);
+          this.onReactionBonus(pos.x, pos.y, `CHAIN x${hops}!`, '#d8a6ff');
+        }
+      }
+    }
+
+    /* --- Emergent Subsystem 1B: Phase-Change Steam Explosion --- */
+    triggerSteamExplosion(idx) {
+      const s = this.state;
+      const g = s.grid;
+      const cc = idx % CONFIG.COLS;
+      const cr = (idx - cc) / CONFIG.COLS;
+      const pos = tileCenter(cc, cr);
+
+      const intensity = (g.heat[idx] + g.wet[idx]) / 130;
+      g.heat[idx] *= 0.22;
+      g.wet[idx] *= 0.18;
+      g.steam[idx] = 100;
+      g.steamCd[idx] = 0.55;
+
+      const hsLvl = this.upg('hypersteam');
+      const radius = (118 + intensity * 26) * (1 + hsLvl * 0.30);
+      const impulse = (540 + intensity * 140) * (1 + hsLvl * 0.35);
+      const baseDmg = Math.round(24 + intensity * 18);
+
+      // Spread conductive steam mist to neighbors & shatter nearby cracked walls
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nc = cc + dc, nr = cr + dr;
+          if (nc <= 0 || nc >= CONFIG.COLS - 1 || nr <= 0 || nr >= CONFIG.ROWS - 1) continue;
+          const ni = tileIdx(nc, nr);
+          if (g.type[ni] === CONFIG.TILE_CRACKED) {
+            g.type[ni] = CONFIG.TILE_FLOOR;
+            const wp = tileCenter(nc, nr);
+            this.spawnParticles(wp.x, wp.y, 12, '#8fa6c2', 70, 240, 0.25, 0.5, 3.5);
+          } else if (!isSolidTile(g.type[ni])) {
+            g.steam[ni] = Math.min(100, g.steam[ni] + 62);
+          }
+        }
+      }
+
+      // Radial blast on enemies, barrels & player
+      let hitHostile = false;
+      for (const e of [...s.enemies, ...s.barrels]) {
+        const dx = e.x - pos.x, dy = e.y - pos.y;
+        const d = Math.hypot(dx, dy);
+        if (d < radius + e.r) {
+          const ang = d > 0.01 ? Math.atan2(dy, dx) : rand(0, Math.PI * 2);
+          const falloff = 1 - (d / (radius + e.r)) * 0.5;
+          e.vx += Math.cos(ang) * (impulse * falloff) / e.mass;
+          e.vy += Math.sin(ang) * (impulse * falloff) / e.mass;
+          if (e.kind && e.scoreVal) {
+            hitHostile = true;
+            e.stun = Math.max(e.stun, 0.65);
+          }
+          this.damageEntity(e, Math.round(baseDmg * falloff), '#7df9ff');
+        }
+      }
+
+      // Player feels knockback (can steam-rocket-jump!) and mild self-damage
+      const pdx = s.player.x - pos.x, pdy = s.player.y - pos.y;
+      const pd = Math.hypot(pdx, pdy);
+      if (pd < radius + s.player.r) {
+        const ang = pd > 0.01 ? Math.atan2(pdy, pdx) : 0;
+        const falloff = 1 - (pd / (radius + s.player.r)) * 0.55;
+        s.player.vx += Math.cos(ang) * (impulse * 0.65 * falloff);
+        s.player.vy += Math.sin(ang) * (impulse * 0.65 * falloff);
+        this.damagePlayer(Math.round(8 * falloff), true, '高压蒸汽气爆波及');
+      }
+
+      this.audio.playSteamBlast(intensity);
+      this.spawnShockwave(pos.x, pos.y, radius, '#a8fbff', 4.5);
+      this.spawnParticles(pos.x, pos.y, 26, '#e2fdff', 100, 340, 0.25, 0.65, 4);
+      this.addShake(0.42);
+      s.hitStop = Math.max(s.hitStop, 0.035);
+
+      if (hitHostile) {
+        s.stats.steamBlasts++;
+        this.onReactionBonus(pos.x, pos.y, 'STEAM BLAST!', '#7df9ff');
+      }
+    }
+
+    ruptureBarrel(b) {
+      if (b.exploded) return;
+      b.exploded = true;
+      const s = this.state;
+      const g = s.grid;
+      const { c, r } = worldToTile(b.x, b.y);
+
+      if (b.kind === 'cryo') {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nc = c + dc, nr = r + dr;
+            if (nc > 0 && nc < CONFIG.COLS - 1 && nr > 0 && nr < CONFIG.ROWS - 1) {
+              const ni = tileIdx(nc, nr);
+              if (!isSolidTile(g.type[ni])) g.wet[ni] = 95;
+            }
+          }
+        }
+        this.spawnShockwave(b.x, b.y, 92, '#38f2ff', 3);
+        this.spawnParticles(b.x, b.y, 24, '#38f2ff', 80, 260, 0.25, 0.55, 3.5);
+        this.audio.playDash();
+      } else {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nc = c + dc, nr = r + dr;
+            if (nc > 0 && nc < CONFIG.COLS - 1 && nr > 0 && nr < CONFIG.ROWS - 1) {
+              const ni = tileIdx(nc, nr);
+              if (!isSolidTile(g.type[ni])) g.heat[ni] = 95;
+            }
+          }
+        }
+        // Thermal barrel shockwave
+        const rad = 115;
+        for (const e of [...s.enemies, ...s.barrels]) {
+          if (e === b) continue;
+          const dx = e.x - b.x, dy = e.y - b.y;
+          const d = Math.hypot(dx, dy);
+          if (d < rad + e.r) {
+            const ang = Math.atan2(dy, dx);
+            e.vx += Math.cos(ang) * 420 / e.mass;
+            e.vy += Math.sin(ang) * 420 / e.mass;
+            this.damageEntity(e, 26, '#ff6b2b');
+          }
+        }
+        this.spawnShockwave(b.x, b.y, rad, '#ff6b2b', 4);
+        this.spawnParticles(b.x, b.y, 28, '#ff7b36', 90, 320, 0.25, 0.6, 3.8);
+        this.audio.playThermal(true);
+        this.addShake(0.32);
+      }
+    }
+
+    damageEntity(e, dmg, color = '#ffffff') {
+      if (dmg <= 0) return;
+      if (e.exploded !== undefined) {
+        // Barrel
+        e.hp -= dmg;
+        e.flash = 0.1;
+        if (e.hp <= 0) this.ruptureBarrel(e);
+        return;
+      }
+      if (e.hp <= 0) return;
+      e.hp -= dmg;
+      e.flash = 0.12;
+      this.spawnText(e.x + rand(-8, 8), e.y - e.r - 4, `${dmg}`, color, 12);
+      if (e.hp <= 0) {
+        const s = this.state;
+        s.stats.kills++;
+        this.addCombo(0.2);
+        s.score += Math.round(e.scoreVal * s.combo);
+        this.audio.playKill(s.combo);
+        this.spawnParticles(e.x, e.y, 22, e.color, 90, 310, 0.25, 0.6, 3.5);
+        this.spawnShockwave(e.x, e.y, 46, e.color, 2.5);
+        this.addShake(0.22);
+        s.hitStop = Math.max(s.hitStop, 0.025);
+
+        // Death residue matches archetype!
+        const { c, r } = worldToTile(e.x, e.y);
+        const idx = tileIdx(c, r);
+        if (!isSolidTile(s.grid.type[idx])) {
+          if (e.kind === 'juggernaut') s.grid.heat[idx] = Math.min(100, s.grid.heat[idx] + 80);
+          else if (e.kind === 'weaver') s.grid.wet[idx] = Math.min(100, s.grid.wet[idx] + 85);
+          else if (e.kind === 'prism') this.propagateElectricity(idx, 65, 'player');
+        }
+      }
+    }
+
+    damagePlayer(rawDmg, isEnv = false, reason = '敌方火力击毁') {
+      const p = this.state.player;
+      if (p.invuln > 0 || this.state.mode !== 'playing') return;
+      let dmg = rawDmg;
+      if (isEnv) {
+        const plateLvl = this.upg('plating');
+        dmg = Math.max(1, Math.round(dmg * Math.pow(0.45, plateLvl)));
+      }
+      p.hp -= dmg;
+      p.flash = 0.18;
+      p.invuln = isEnv ? 0.28 : 0.5;
+      this.audio.playHurt();
+      this.addShake(0.32);
+      this.spawnText(p.x, p.y - 20, `-${dmg}`, '#ff2a6d', 14);
+      this.spawnParticles(p.x, p.y, 12, '#ff2a6d', 60, 200, 0.15, 0.35, 2.5);
+
+      if (p.hp <= 0) {
+        p.hp = 0;
+        this.state.mode = 'gameover';
+        this.state.deathReason = reason;
+        this.spawnParticles(p.x, p.y, 45, '#ff2a6d', 80, 360, 0.4, 0.9, 4);
+        this.onGameOver();
+      }
+    }
+
+    /* --- Fixed Timestep Tick --- */
+    step(dt) {
+      const s = this.state;
+      if (s.mode !== 'playing' || s.systemPaused || s.tacticalPause) return;
+
+      s.time += dt;
+
+      // Hit-stop freeze frame (still decays shake smoothly)
+      if (s.hitStop > 0) {
+        s.hitStop = Math.max(0, s.hitStop - dt);
+        this.updateShake(dt);
+        return;
+      }
+
+      // Combo decay
+      if (s.comboTimer > 0) {
+        s.comboTimer -= dt;
+        if (s.comboTimer <= 0) s.combo = 1;
+      }
+
+      // Snapshot previous positions for render interpolation
+      const p = s.player;
+      p.prevX = p.x; p.prevY = p.y;
+      for (const e of s.enemies) { e.prevX = e.x; e.prevY = e.y; }
+      for (const b of s.barrels) { b.prevX = b.x; b.prevY = b.y; }
+      for (const pr of s.projectiles) { pr.prevX = pr.x; pr.prevY = pr.y; }
+
+      this.updateGrid(dt);
+      this.updatePlayer(dt);
+      this.updateEnemies(dt);
+      this.updatePhysics(dt);
+      this.updateProjectiles(dt);
+      this.updateFX(dt);
+      this.updateShake(dt);
+
+      // Cleanup dead enemies & ruptured barrels
+      s.enemies = s.enemies.filter(e => e.hp > 0);
+      s.barrels = s.barrels.filter(b => !b.exploded);
+
+      // Unlock Exit Portal when sector is cleared
+      if (!s.portal.active && s.enemies.length === 0) {
+        s.portal.active = true;
+        this.audio.playPortal();
+        this.spawnShockwave(s.portal.x, s.portal.y, 130, '#39ff9e', 4);
+        this.spawnText(s.portal.x, s.portal.y - 26, 'PORTAL OPEN!', '#39ff9e', 16);
+      }
+
+      if (s.portal.active) {
+        s.portal.pulse += dt * 4;
+        if (dist2(p.x, p.y, s.portal.x, s.portal.y) <= (p.r + s.portal.r) ** 2) {
+          this.audio.playPortal();
+          s.score += Math.round(250 * s.sector);
+          p.hp = Math.min(p.maxHp, p.hp + 25);
+          s.mode = 'upgrade';
+          this.onSectorCleared();
+        }
+      }
+    }
+
+    updateGrid(dt) {
+      const g = this.state.grid;
+      const { COLS, ROWS } = CONFIG;
+      const steamTriggers = [];
+
+      // Cellular Automata Diffusion & Decay
+      for (let r = 1; r < ROWS - 1; r++) {
+        for (let c = 1; c < COLS - 1; c++) {
+          const i = tileIdx(c, r);
+          if (isSolidTile(g.type[i])) {
+            g.nextHeat[i] = 0; g.nextWet[i] = 0;
+            continue;
+          }
+
+          if (g.steamCd[i] > 0) g.steamCd[i] = Math.max(0, g.steamCd[i] - dt);
+
+          const h = g.heat[i];
+          const w = g.wet[i];
+
+          // 4-neighbor diffusion
+          let hSum = 0, wSum = 0, nCount = 0;
+          const nbs = [i - 1, i + 1, i - COLS, i + COLS];
+          for (let k = 0; k < 4; k++) {
+            const ni = nbs[k];
+            if (!isSolidTile(g.type[ni])) {
+              hSum += g.heat[ni];
+              wSum += g.wet[ni];
+              nCount++;
+            }
+          }
+
+          const hAvg = nCount > 0 ? hSum / nCount : 0;
+          const wAvg = nCount > 0 ? wSum / nCount : 0;
+
+          let nh = h + (hAvg - h) * 1.45 * dt;
+          let nw = w + (wAvg - w) * 0.85 * dt;
+
+          // Natural cooling & evaporation
+          nh -= (2.8 + nh * 0.085) * dt;
+          nw -= (1.4 + (nh > 18 ? nh * 0.14 : 0)) * dt;
+
+          // Subtle mutual quenching below phase-change threshold
+          if (nh > 8 && nw > 8 && (nh < CONFIG.STEAM_HEAT_THRESH || nw < CONFIG.STEAM_WET_THRESH)) {
+            const q = Math.min(nh, nw) * 0.45 * dt;
+            nh -= q; nw -= q;
+            g.steam[i] = Math.min(100, g.steam[i] + q * 1.8);
+          }
+
+          g.nextHeat[i] = clamp(nh, 0, 100);
+          g.nextWet[i] = clamp(nw, 0, 100);
+
+          // Decay charge & steam
+          g.charge[i] = Math.max(0, g.charge[i] - (48 + g.charge[i] * 3.4) * dt);
+          g.steam[i] = Math.max(0, g.steam[i] - (18 + g.steam[i] * 1.2) * dt);
+
+          // Check violent Steam Phase Change
+          if (g.nextHeat[i] >= CONFIG.STEAM_HEAT_THRESH &&
+              g.nextWet[i] >= CONFIG.STEAM_WET_THRESH &&
+              g.steamCd[i] <= 0) {
+            steamTriggers.push(i);
+          }
+        }
+      }
+
+      // Swap buffers
+      g.heat.set(g.nextHeat);
+      g.wet.set(g.nextWet);
+
+      // Resolve steam explosions (cap max 4 simultaneous per frame to preserve crispness)
+      for (let k = 0; k < Math.min(4, steamTriggers.length); k++) {
+        this.triggerSteamExplosion(steamTriggers[k]);
+      }
+    }
+
+    updatePlayer(dt) {
+      const s = this.state;
+      const p = s.player;
+      p.arcCd = Math.max(0, p.arcCd - dt);
+      p.thermalCd = Math.max(0, p.thermalCd - dt);
+      p.dashCd = Math.max(0, p.dashCd - dt);
+      p.invuln = Math.max(0, p.invuln - dt);
+      p.flash = Math.max(0, p.flash - dt);
+
+      // Passive energy regen (anti-softlock guarantee)
+      p.energy = Math.min(p.maxEnergy, p.energy + 19 * dt);
+
+      p.angle = Math.atan2(s.mouse.y - p.y, s.mouse.x - p.x);
+
+      let mx = 0, my = 0;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) my -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) my += 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) mx -= 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) mx += 1;
+      if (mx !== 0 || my !== 0) {
+        const len = Math.hypot(mx, my);
+        mx /= len; my /= len;
+      }
+
+      const { c, r } = worldToTile(p.x, p.y);
+      const idx = tileIdx(c, r);
+      const onWet = s.grid.wet[idx] > 18;
+      const onHot = s.grid.heat[idx] >= CONFIG.BURN_HEAT_THRESH;
+
+      if (p.dashTimer > 0) {
+        p.dashTimer -= dt;
+        const cryoLvl = this.upg('cryothrust');
+        this.depositCoolant(p.x, p.y, 68 + cryoLvl * 14, cryoLvl > 0 ? 1 : 0);
+        if (Math.random() < 0.7) {
+          this.spawnParticles(p.x, p.y, 1, '#38f2ff', 20, 70, 0.15, 0.3, 3);
+        }
+      } else {
+        // Thruster acceleration (slippery momentum on wet coolant!)
+        const accel = onWet ? 980 : 1480;
+        p.vx += mx * accel * dt;
+        p.vy += my * accel * dt;
+        const drag = onWet ? 2.1 : 6.2;
+        p.vx *= Math.exp(-drag * dt);
+        p.vy *= Math.exp(-drag * dt);
+      }
+
+      // Environmental heat hazard on player
+      if (onHot && p.dashTimer <= 0) {
+        p.burnTick += dt;
+        if (p.burnTick >= 0.45) {
+          p.burnTick = 0;
+          this.damagePlayer(6, true, '熔融地热过载');
+        }
+      } else {
+        p.burnTick = 0;
+      }
+    }
+
+    /* --- Emergent Subsystem 3: Utility-Based Environment-Aware AI --- */
+    updateEnemies(dt) {
+      const s = this.state;
+      const p = s.player;
+      const g = s.grid;
+
+      for (const e of s.enemies) {
+        e.flash = Math.max(0, e.flash - dt);
+        if (e.stun > 0) {
+          e.stun = Math.max(0, e.stun - dt);
+          e.vx *= Math.exp(-3.5 * dt);
+          e.vy *= Math.exp(-3.5 * dt);
+          continue;
+        }
+
+        const { c, r } = worldToTile(e.x, e.y);
+        const idx = tileIdx(c, r);
+        const onWet = g.wet[idx] > 18;
+        const onHot = g.heat[idx] >= CONFIG.BURN_HEAT_THRESH;
+
+        // Shared Environmental Heat Damage (Pyro-Juggernaut is immune to heat, others burn!)
+        if (onHot && e.kind !== 'juggernaut') {
+          e.burnTick += dt;
+          if (e.burnTick >= 0.42) {
+            e.burnTick = 0;
+            this.damageEntity(e, 9, '#ff8844');
+          }
+        } else {
+          e.burnTick = 0;
+        }
+
+        // Pyro-Juggernaut leaves scorching heat trail (can self-trigger player's coolant -> Steam Blast!)
+        if (e.kind === 'juggernaut' && !isSolidTile(g.type[idx])) {
+          g.heat[idx] = Math.min(100, g.heat[idx] + 55 * dt);
+        }
+
+        // Utility steering vector: goal + environmental preference + neighbor separation
+        const dx = p.x - e.x, dy = p.y - e.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const toPx = dx / dist, toPy = dy / dist;
+        e.angle = Math.atan2(dy, dx);
+
+        let steerX = 0, steerY = 0;
+        if (e.kind === 'stalker') {
+          // Fast flanker: charges player with lateral weave
+          steerX = toPx + (-toPy * e.strafeDir * 0.48);
+          steerY = toPy + (toPx * e.strafeDir * 0.48);
+        } else if (e.kind === 'juggernaut') {
+          // Relentless thermal ram
+          steerX = toPx; steerY = toPy;
+        } else if (e.kind === 'weaver') {
+          // Kites at ~210px range, sprays coolant
+          const pref = dist < 170 ? -0.9 : (dist > 260 ? 0.85 : 0.1);
+          steerX = toPx * pref + (-toPy * e.strafeDir * 0.75);
+          steerY = toPy * pref + (toPx * e.strafeDir * 0.75);
+        } else if (e.kind === 'prism') {
+          // Slow tactical anchor near conduits
+          const pref = dist < 150 ? -0.5 : (dist > 310 ? 0.6 : 0);
+          steerX = toPx * pref + (-toPy * e.strafeDir * 0.35);
+          steerY = toPy * pref + (toPx * e.strafeDir * 0.35);
+        }
+
+        // Grid Environment Sensing (evaluate 4 adjacent tiles)
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        for (let d = 0; d < 4; d++) {
+          const nc = c + dirs[d][0], nr = r + dirs[d][1];
+          if (nc <= 0 || nc >= CONFIG.COLS - 1 || nr <= 0 || nr >= CONFIG.ROWS - 1) continue;
+          const ni = tileIdx(nc, nr);
+          if (isSolidTile(g.type[ni])) {
+            // Soft wall avoidance
+            steerX -= dirs[d][0] * 0.55;
+            steerY -= dirs[d][1] * 0.55;
+            continue;
+          }
+          // Stalker seeks wet tiles to slide faster & avoids fire
+          if (e.kind === 'stalker') {
+            if (g.wet[ni] > 25) { steerX += dirs[d][0] * 0.45; steerY += dirs[d][1] * 0.45; }
+            if (g.heat[ni] > 45) { steerX -= dirs[d][0] * 0.9; steerY -= dirs[d][1] * 0.9; }
+          }
+          // Weaver avoids hot tiles & moves to extinguish fire
+          if (e.kind === 'weaver' && g.heat[ni] > 45) {
+            steerX -= dirs[d][0] * 0.85; steerY -= dirs[d][1] * 0.85;
+          }
+          // Juggernaut slightly fears big coolant puddles (smart enough to look alive, still baitable!)
+          if (e.kind === 'juggernaut' && g.wet[ni] > 55) {
+            steerX -= dirs[d][0] * 0.35; steerY -= dirs[d][1] * 0.35;
+          }
+        }
+
+        const slen = Math.hypot(steerX, steerY) || 1;
+        const speedBoost = (e.kind === 'stalker' && onWet) ? 1.32 : 1.0;
+        const accel = e.speed * speedBoost * (onWet ? 3.2 : 5.4);
+        e.vx += (steerX / slen) * accel * dt;
+        e.vy += (steerY / slen) * accel * dt;
+
+        const drag = onWet ? 1.8 : 4.8;
+        e.vx *= Math.exp(-drag * dt);
+        e.vy *= Math.exp(-drag * dt);
+
+        // Archetype Attacks
+        e.cd -= dt;
+        if (e.cd <= 0) {
+          if (e.kind === 'stalker' && dist < 340) {
+            e.cd = rand(1.45, 2.05);
+            e.strafeDir *= -1;
+            const spd = 390;
+            s.projectiles.push({
+              team: 'enemy', kind: 'enemy_dart',
+              x: e.x, y: e.y, prevX: e.x, prevY: e.y,
+              vx: toPx * spd, vy: toPy * spd,
+              r: 5, dmg: 11, knock: 120, charge: 42, life: 1.5
+            });
+          } else if (e.kind === 'juggernaut' && dist < 240) {
+            // Heavy thermal lunge
+            e.cd = rand(2.1, 2.8);
+            e.vx += toPx * 360;
+            e.vy += toPy * 360;
+            this.spawnParticles(e.x, e.y, 10, '#ff6b2b', 60, 170, 0.2, 0.4, 3);
+          } else if (e.kind === 'weaver' && dist < 380) {
+            // Lobs coolant globule that floods floor (player can hijack it with Arc Bolt!)
+            e.cd = rand(1.8, 2.5);
+            const spd = 310;
+            s.projectiles.push({
+              team: 'enemy', kind: 'coolant_orb',
+              x: e.x, y: e.y, prevX: e.x, prevY: e.y,
+              vx: toPx * spd, vy: toPy * spd,
+              r: 7, dmg: 8, knock: 90, life: 1.35
+            });
+          } else if (e.kind === 'prism') {
+            e.cd = rand(2.3, 3.0);
+            // Electrifies its own tile & fires plasma pulse
+            this.propagateElectricity(idx, 58, 'enemy');
+            const spd = 270;
+            s.projectiles.push({
+              team: 'enemy', kind: 'prism_orb',
+              x: e.x, y: e.y, prevX: e.x, prevY: e.y,
+              vx: toPx * spd, vy: toPy * spd,
+              r: 6.5, dmg: 13, knock: 150, charge: 55, life: 2.0
+            });
+          }
+        }
+      }
+    }
+
+    /* --- Emergent Subsystem 2: Rigid-Body Kinetic Physics & Wall/Entity Slams --- */
+    updatePhysics(dt) {
+      const s = this.state;
+      const bodies = [s.player, ...s.enemies, ...s.barrels];
+      const kinMult = 1 + 0.45 * this.upg('kineticamp');
+
+      // Integrate with sub-stepping to guarantee zero wall tunneling
+      for (const b of bodies) {
+        const speed = Math.hypot(b.vx, b.vy);
+        const steps = speed * dt > 12 ? 3 : 1;
+        const sdt = dt / steps;
+
+        // Barrels experience floor drag too
+        if (b.exploded !== undefined) {
+          const { c, r } = worldToTile(b.x, b.y);
+          const onWet = s.grid.wet[tileIdx(c, r)] > 18;
+          const drag = onWet ? 1.5 : 4.2;
+          b.vx *= Math.exp(-drag * dt);
+          b.vy *= Math.exp(-drag * dt);
+          b.flash = Math.max(0, b.flash - dt);
+        }
+
+        for (let st = 0; st < steps; st++) {
+          b.x += b.vx * sdt;
+          b.y += b.vy * sdt;
+          this.resolveWallCollisions(b, kinMult);
+        }
+      }
+
+      // Circle vs Circle Elastic Momentum Transfer & Kinetic Collisions
+      for (let i = 0; i < bodies.length; i++) {
+        for (let j = i + 1; j < bodies.length; j++) {
+          const a = bodies[i], b = bodies[j];
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const minD = a.r + b.r;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= minD * minD || d2 === 0) continue;
+
+          const d = Math.sqrt(d2);
+          const nx = dx / d, ny = dy / d;
+          const overlap = minD - d;
+          const totalMass = a.mass + b.mass;
+
+          a.x -= nx * overlap * (b.mass / totalMass);
+          a.y -= ny * overlap * (b.mass / totalMass);
+          b.x += nx * overlap * (a.mass / totalMass);
+          b.y += ny * overlap * (a.mass / totalMass);
+
+          const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+          const velAlongNormal = rvx * nx + rvy * ny;
+          if (velAlongNormal > 0) continue;
+
+          const impactSpeed = -velAlongNormal;
+          const restitution = 0.65;
+          const imp = -(1 + restitution) * velAlongNormal / (1 / a.mass + 1 / b.mass);
+          a.vx -= (imp / a.mass) * nx;
+          a.vy -= (imp / a.mass) * ny;
+          b.vx += (imp / b.mass) * nx;
+          b.vy += (imp / b.mass) * ny;
+
+          const aIsPlayer = a === s.player;
+          const bIsPlayer = b === s.player;
+
+          // Contact damage from enemies colliding with player
+          if (aIsPlayer && b.scoreVal) {
+            const dmg = b.kind === 'juggernaut' ? 16 : 10;
+            this.damagePlayer(dmg, false, '重装机体撞击');
+          } else if (bIsPlayer && a.scoreVal) {
+            const dmg = a.kind === 'juggernaut' ? 16 : 10;
+            this.damagePlayer(dmg, false, '重装机体撞击');
+          }
+
+          // High-speed Billiards Kinetic Collision between enemies & barrels!
+          if (!aIsPlayer && !bIsPlayer && impactSpeed > CONFIG.SLAM_SPEED_THRESH) {
+            const kDmg = Math.round((impactSpeed - 200) * 0.12 * kinMult);
+            this.damageEntity(a, kDmg, '#ffcc4d');
+            this.damageEntity(b, kDmg, '#ffcc4d');
+            if (a.stun !== undefined) a.stun = Math.max(a.stun, 0.35);
+            if (b.stun !== undefined) b.stun = Math.max(b.stun, 0.35);
+            this.audio.playSlam(impactSpeed);
+            this.addShake(0.24);
+            s.hitStop = Math.max(s.hitStop, 0.025);
+            s.stats.slams++;
+            const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+            this.spawnParticles(mx, my, 14, '#ffcc4d', 80, 260, 0.18, 0.38, 3);
+            this.onReactionBonus(mx, my, 'KINETIC CRASH!', '#ffcc4d');
+          }
+        }
+      }
+    }
+
+    resolveWallCollisions(b, kinMult) {
+      const s = this.state;
+      const g = s.grid;
+      const T = CONFIG.TILE;
+      const minC = clamp(Math.floor((b.x - b.r) / T), 0, CONFIG.COLS - 1);
+      const maxC = clamp(Math.floor((b.x + b.r) / T), 0, CONFIG.COLS - 1);
+      const minR = clamp(Math.floor((b.y - b.r) / T), 0, CONFIG.ROWS - 1);
+      const maxR = clamp(Math.floor((b.y + b.r) / T), 0, CONFIG.ROWS - 1);
+
+      for (let r = minR; r <= maxR; r++) {
+        for (let c = minC; c <= maxC; c++) {
+          const idx = tileIdx(c, r);
+          const t = g.type[idx];
+          if (!isSolidTile(t)) continue;
+
+          const rx = c * T, ry = r * T;
+          const cx = clamp(b.x, rx, rx + T);
+          const cy = clamp(b.y, ry, ry + T);
+          const dx = b.x - cx, dy = b.y - cy;
+          const d2 = dx * dx + dy * dy;
+
+          if (d2 < b.r * b.r) {
+            const d = Math.sqrt(d2) || 0.0001;
+            const nx = dx / d, ny = dy / d;
+            b.x += nx * (b.r - d);
+            b.y += ny * (b.r - d);
+
+            const vn = b.vx * nx + b.vy * ny;
+            if (vn < 0) {
+              const impact = -vn;
+              b.vx -= 1.55 * vn * nx;
+              b.vy -= 1.55 * vn * ny;
+
+              // Wall Slam mechanic for enemies & barrels!
+              if (b !== s.player && impact > CONFIG.SLAM_SPEED_THRESH) {
+                const slamDmg = Math.round((impact - 210) * 0.14 * Math.sqrt(b.mass) * kinMult);
+                this.damageEntity(b, slamDmg, '#ffaa33');
+                if (b.stun !== undefined) b.stun = Math.max(b.stun, 0.45);
+                this.audio.playSlam(impact);
+                this.addShake(0.26);
+                s.hitStop = Math.max(s.hitStop, 0.03);
+                this.spawnParticles(cx, cy, 16, '#ffbb44', 90, 280, 0.18, 0.4, 3);
+
+                // Heavy slam shatters cracked walls!
+                if (t === CONFIG.TILE_CRACKED && impact > 315) {
+                  g.type[idx] = CONFIG.TILE_FLOOR;
+                  const wp = tileCenter(c, r);
+                  this.spawnParticles(wp.x, wp.y, 18, '#8fa6c2', 80, 260, 0.25, 0.55, 3.8);
+                }
+
+                if (b.scoreVal) {
+                  s.stats.slams++;
+                  this.onReactionBonus(b.x, b.y, 'WALL SLAM!', '#ffbb44');
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Hard world bounds clamp as final safety net
+      b.x = clamp(b.x, T + b.r, CONFIG.WORLD_W - T - b.r);
+      b.y = clamp(b.y, T + b.r, CONFIG.WORLD_H - T - b.r);
+    }
+
+    updateProjectiles(dt) {
+      const s = this.state;
+      const g = s.grid;
+      const alive = [];
+
+      for (const pr of s.projectiles) {
+        pr.life -= dt;
+        if (pr.life <= 0) continue;
+
+        let hit = false;
+        const sub = 2;
+        const sdt = dt / sub;
+
+        for (let k = 0; k < sub && !hit; k++) {
+          pr.x += pr.vx * sdt;
+          pr.y += pr.vy * sdt;
+
+          const { c, r } = worldToTile(pr.x, pr.y);
+          const idx = tileIdx(c, r);
+
+          // Wall hit
+          if (isSolidTile(g.type[idx])) {
+            hit = true;
+            if (pr.kind === 'coolant_orb') {
+              this.depositCoolant(pr.prevX, pr.prevY, 80, 1);
+              this.spawnParticles(pr.prevX, pr.prevY, 12, '#4ea8ff', 40, 150, 0.2, 0.4, 3);
+            } else {
+              // Electrify adjacent tile before wall if arc bolt
+              const prevT = worldToTile(pr.prevX, pr.prevY);
+              const pidx = tileIdx(prevT.c, prevT.r);
+              if (pr.charge && !isSolidTile(g.type[pidx])) {
+                this.propagateElectricity(pidx, pr.charge * 0.8, pr.team);
+              }
+              this.spawnParticles(pr.x, pr.y, 8, pr.team === 'player' ? '#38f2ff' : '#ff55a5', 50, 180, 0.12, 0.28, 2.2);
+            }
+            break;
+          }
+
+          // Arc bolt flying over wet/conduit tiles triggers conduction on contact!
+          if (pr.kind === 'arc' && !pr.conducted &&
+             (g.type[idx] === CONFIG.TILE_CONDUIT || g.wet[idx] >= CONFIG.CONDUCTION_WET_THRESH || g.steam[idx] >= CONFIG.CONDUCTION_STEAM_THRESH)) {
+            pr.conducted = true;
+            this.propagateElectricity(idx, pr.charge, 'player');
+            if (pr.canSplit) {
+              pr.canSplit = false;
+              this.spawnSplitBolts(pr);
+            }
+          }
+
+          // Entity hit detection
+          if (pr.team === 'player') {
+            const targets = [...s.enemies, ...s.barrels];
+            for (const e of targets) {
+              if (e.exploded || (e.hp <= 0)) continue;
+              if (dist2(pr.x, pr.y, e.x, e.y) <= (pr.r + e.r) ** 2) {
+                hit = true;
+                const ang = Math.atan2(pr.vy, pr.vx);
+                e.vx += Math.cos(ang) * (pr.knock / e.mass);
+                e.vy += Math.sin(ang) * (pr.knock / e.mass);
+                this.damageEntity(e, pr.dmg, '#38f2ff');
+                if (pr.charge) this.propagateElectricity(idx, pr.charge, 'player');
+                if (pr.canSplit) this.spawnSplitBolts(pr);
+                this.spawnParticles(pr.x, pr.y, 10, '#38f2ff', 70, 230, 0.15, 0.32, 2.4);
+                break;
+              }
+            }
+          } else {
+            // Enemy projectile vs Player
+            const p = s.player;
+            if (dist2(pr.x, pr.y, p.x, p.y) <= (pr.r + p.r) ** 2) {
+              hit = true;
+              const ang = Math.atan2(pr.vy, pr.vx);
+              p.vx += Math.cos(ang) * pr.knock;
+              p.vy += Math.sin(ang) * pr.knock;
+              if (pr.kind === 'coolant_orb') {
+                this.depositCoolant(p.x, p.y, 85, 1);
+              } else if (pr.charge) {
+                this.propagateElectricity(idx, pr.charge, 'enemy');
+              }
+              this.damagePlayer(pr.dmg, false, '敌方高能弹体命中');
+              break;
+            }
+          }
+        }
+
+        if (!hit) alive.push(pr);
+      }
+
+      s.projectiles = alive;
+    }
+
+    spawnSplitBolts(pr) {
+      const baseAng = Math.atan2(pr.vy, pr.vx);
+      const speed = 640;
+      for (const offset of [-0.42, 0.42]) {
+        const a = baseAng + offset;
+        this.state.projectiles.push({
+          team: 'player', kind: 'arc',
+          x: pr.x, y: pr.y, prevX: pr.x, prevY: pr.y,
+          vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+          r: 4.5, dmg: Math.round(pr.dmg * 0.55), knock: pr.knock * 0.5,
+          charge: Math.round(pr.charge * 0.6), life: 0.45,
+          canSplit: false, conducted: true
+        });
+      }
+    }
+
+    updateFX(dt) {
+      const s = this.state;
+      for (let i = s.particles.length - 1; i >= 0; i--) {
+        const pt = s.particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) { s.particles.splice(i, 1); continue; }
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= Math.exp(-3.6 * dt);
+        pt.vy *= Math.exp(-3.6 * dt);
+      }
+      for (let i = s.shockwaves.length - 1; i >= 0; i--) {
+        const sw = s.shockwaves[i];
+        sw.life -= dt;
+        if (sw.life <= 0) { s.shockwaves.splice(i, 1); continue; }
+        const t = 1 - sw.life / sw.maxLife;
+        const ease = 1 - Math.pow(1 - t, 3);
+        sw.r = lerp(8, sw.maxR, ease);
+      }
+      for (let i = s.lightningArcs.length - 1; i >= 0; i--) {
+        s.lightningArcs[i].life -= dt;
+        if (s.lightningArcs[i].life <= 0) s.lightningArcs.splice(i, 1);
+      }
+      for (let i = s.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = s.floatingTexts[i];
+        ft.life -= dt;
+        if (ft.life <= 0) { s.floatingTexts.splice(i, 1); continue; }
+        ft.y += ft.vy * dt;
+        ft.vy *= Math.exp(-2.8 * dt);
+      }
+    }
+
+    updateShake(dt) {
+      const s = this.state;
+      s.shake = Math.max(0, s.shake - 2.6 * dt);
+      const mag = s.shake * s.shake; // Nonlinear trauma curve
+      s.shakeX = (Math.random() * 2 - 1) * 14 * mag;
+      s.shakeY = (Math.random() * 2 - 1) * 14 * mag;
+      s.shakeAngle = (Math.random() * 2 - 1) * 0.018 * mag;
+    }
+  }
+
+  /* ============================================================================
+   * 5. HIGH-DPI CANVAS RENDERER (Interpolated Neon Vector Aesthetics)
+   * ========================================================================== */
+  class Renderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d', { alpha: false });
+      this.dpr = 1;
+      this.scale = 1;
+      this.resize();
+    }
+
+    resize() {
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const padX = 24, padY = 108;
+      const availW = Math.max(320, window.innerWidth - padX);
+      const availH = Math.max(220, window.innerHeight - padY);
+      this.scale = Math.min(availW / CONFIG.WORLD_W, availH / CONFIG.WORLD_H);
+      const cssW = Math.floor(CONFIG.WORLD_W * this.scale);
+      const cssH = Math.floor(CONFIG.WORLD_H * this.scale);
+
+      this.canvas.style.width = cssW + 'px';
+      this.canvas.style.height = cssH + 'px';
+      this.canvas.width = Math.floor(cssW * this.dpr);
+      this.canvas.height = Math.floor(cssH * this.dpr);
+    }
+
+    clientToWorld(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      return {
+        x: clamp((clientX - rect.left) / rect.width * CONFIG.WORLD_W, 0, CONFIG.WORLD_W),
+        y: clamp((clientY - rect.top) / rect.height * CONFIG.WORLD_H, 0, CONFIG.WORLD_H)
+      };
+    }
+
+    render(state, alpha) {
+      const ctx = this.ctx;
+      const { WORLD_W, WORLD_H } = CONFIG;
+      const renderAlpha = (state.tacticalPause || state.systemPaused || state.hitStop > 0) ? 1 : alpha;
+
+      ctx.save();
+      ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, 0, 0);
+
+      // Clear obsidian backdrop
+      ctx.fillStyle = '#060911';
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Camera shake transform
+      ctx.translate(WORLD_W * 0.5 + state.shakeX, WORLD_H * 0.5 + state.shakeY);
+      ctx.rotate(state.shakeAngle);
+      ctx.translate(-WORLD_W * 0.5, -WORLD_H * 0.5);
+
+      this.drawGrid(ctx, state);
+      this.drawPortal(ctx, state);
+      this.drawBarrels(ctx, state, renderAlpha);
+      this.drawEnemies(ctx, state, renderAlpha);
+      this.drawPlayer(ctx, state, renderAlpha);
+      this.drawProjectiles(ctx, state, renderAlpha);
+      this.drawAdditiveFX(ctx, state);
+      this.drawFloatingTexts(ctx, state);
+      if (state.tacticalPause && state.mode === 'playing') {
+        this.drawTacticalOverlay(ctx, state);
+      }
+
+      ctx.restore();
+    }
+
+    drawGrid(ctx, state) {
+      const g = state.grid;
+      const T = CONFIG.TILE;
+      const time = state.time;
+
+      for (let r = 0; r < CONFIG.ROWS; r++) {
+        for (let c = 0; c < CONFIG.COLS; c++) {
+          const idx = tileIdx(c, r);
+          const t = g.type[idx];
+          const x = c * T, y = r * T;
+
+          if (t === CONFIG.TILE_WALL) {
+            ctx.fillStyle = '#111829';
+            ctx.fillRect(x, y, T, T);
+            ctx.strokeStyle = 'rgba(56, 242, 255, 0.16)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x + 1.5, y + 1.5, T - 3, T - 3);
+            continue;
+          }
+
+          if (t === CONFIG.TILE_CRACKED) {
+            ctx.fillStyle = '#191c2b';
+            ctx.fillRect(x, y, T, T);
+            ctx.strokeStyle = 'rgba(255, 166, 77, 0.35)';
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(x + 2, y + 2, T - 4, T - 4);
+            // Fracture lines
+            ctx.beginPath();
+            ctx.moveTo(x + 6, y + 8); ctx.lineTo(x + 20, y + 19); ctx.lineTo(x + 33, y + 12);
+            ctx.moveTo(x + 20, y + 19); ctx.lineTo(x + 14, y + 34);
+            ctx.stroke();
+            continue;
+          }
+
+          // Floor subtle cyber tile
+          ctx.fillStyle = (c + r) % 2 === 0 ? '#080c16' : '#090e1a';
+          ctx.fillRect(x, y, T, T);
+
+          if (t === CONFIG.TILE_CONDUIT) {
+            ctx.fillStyle = 'rgba(130, 110, 210, 0.12)';
+            ctx.fillRect(x + 3, y + 3, T - 6, T - 6);
+            ctx.strokeStyle = 'rgba(185, 103, 255, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x + 6, y + 6, T - 12, T - 12);
+          }
+
+          // Environmental layers: Coolant (Wet)
+          const w = g.wet[idx];
+          if (w > 4) {
+            const a = clamp(w / 100, 0.08, 0.62);
+            ctx.fillStyle = `rgba(24, 198, 255, ${a})`;
+            ctx.fillRect(x + 1, y + 1, T - 2, T - 2);
+            if (w > 22) {
+              const wave = Math.sin(time * 4 + c * 0.9 + r * 1.1) * 3;
+              ctx.strokeStyle = `rgba(170, 245, 255, ${a * 0.65})`;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(x + 8, y + T * 0.5 + wave);
+              ctx.lineTo(x + T - 8, y + T * 0.5 - wave);
+              ctx.stroke();
+            }
+          }
+
+          // Environmental layers: Thermal (Heat)
+          const h = g.heat[idx];
+          if (h > 5) {
+            const a = clamp(h / 100, 0.08, 0.72);
+            const hot = h >= CONFIG.BURN_HEAT_THRESH;
+            ctx.fillStyle = hot
+              ? `rgba(255, 76, 30, ${a * 0.78})`
+              : `rgba(255, 138, 43, ${a * 0.52})`;
+            ctx.fillRect(x + 1, y + 1, T - 2, T - 2);
+            if (hot) {
+              ctx.strokeStyle = `rgba(255, 224, 115, ${0.4 + 0.3 * Math.sin(time * 9 + idx)})`;
+              ctx.lineWidth = 1.3;
+              ctx.strokeRect(x + 4, y + 4, T - 8, T - 8);
+            }
+          }
+
+          // Environmental layers: Steam Mist
+          const st = g.steam[idx];
+          if (st > 6) {
+            const a = clamp(st / 100, 0.05, 0.42);
+            ctx.fillStyle = `rgba(215, 250, 255, ${a})`;
+            ctx.beginPath();
+            ctx.arc(x + T * 0.5, y + T * 0.5, T * 0.48, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Environmental layers: Electric Potential
+          const ch = g.charge[idx];
+          if (ch > 6) {
+            const a = clamp(ch / 100, 0.1, 0.8);
+            ctx.strokeStyle = `rgba(218, 165, 255, ${a})`;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(x + 6, y + 10);
+            ctx.lineTo(x + 20, y + 16 + Math.sin(time * 40 + idx) * 6);
+            ctx.lineTo(x + 34, y + 28);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    drawPortal(ctx, state) {
+      const pt = state.portal;
+      if (!pt.active) return;
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pt.pulse * 0.5);
+      const r = pt.r + Math.sin(pt.pulse * 1.5) * 3;
+      ctx.strokeStyle = '#39ff9e';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(57, 255, 158, 0.2)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inner spinning diamond
+      ctx.strokeStyle = '#c8ffe4';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.65); ctx.lineTo(r * 0.65, 0);
+      ctx.lineTo(0, r * 0.65); ctx.lineTo(-r * 0.65, 0);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawBarrels(ctx, state, alpha) {
+      for (const b of state.barrels) {
+        const x = lerp(b.prevX, b.x, alpha);
+        const y = lerp(b.prevY, b.y, alpha);
+        const isCryo = b.kind === 'cryo';
+        const col = b.flash > 0 ? '#ffffff' : (isCryo ? '#38f2ff' : '#ff6b2b');
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = isCryo ? 'rgba(56, 242, 255, 0.2)' : 'rgba(255, 107, 43, 0.22)';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner symbol
+        ctx.beginPath();
+        if (isCryo) {
+          ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
+          ctx.moveTo(0, -6); ctx.lineTo(0, 6);
+        } else {
+          ctx.moveTo(0, -7); ctx.lineTo(6, 5); ctx.lineTo(-6, 5); ctx.closePath();
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    drawEnemies(ctx, state, alpha) {
+      for (const e of state.enemies) {
+        const x = lerp(e.prevX, e.x, alpha);
+        const y = lerp(e.prevY, e.y, alpha);
+        const col = e.flash > 0 ? '#ffffff' : (e.stun > 0 ? '#e0b3ff' : e.color);
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(e.angle);
+
+        ctx.strokeStyle = col;
+        ctx.fillStyle = e.flash > 0 ? 'rgba(255,255,255,0.55)' : 'rgba(10, 16, 30, 0.85)';
+        ctx.lineWidth = 2.2;
+
+        ctx.beginPath();
+        if (e.kind === 'stalker') {
+          // Sharp Diamond
+          ctx.moveTo(e.r + 3, 0);
+          ctx.lineTo(-2, e.r * 0.85);
+          ctx.lineTo(-e.r, 0);
+          ctx.lineTo(-2, -e.r * 0.85);
+          ctx.closePath();
+        } else if (e.kind === 'juggernaut') {
+          // Heavy Hexagon
+          for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3;
+            const px = Math.cos(a) * e.r, py = Math.sin(a) * e.r;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+        } else if (e.kind === 'weaver') {
+          // Cryo Triangle
+          ctx.moveTo(e.r + 2, 0);
+          ctx.lineTo(-e.r * 0.9, e.r * 0.95);
+          ctx.lineTo(-e.r * 0.9, -e.r * 0.95);
+          ctx.closePath();
+        } else {
+          // Tesla Octagon
+          for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4 + state.time * 0.8;
+            const px = Math.cos(a) * e.r, py = Math.sin(a) * e.r;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing core
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.r * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Stun halo
+        if (e.stun > 0) {
+          ctx.strokeStyle = '#d8a6ff';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(x, y, e.r + 5, state.time * 8, state.time * 8 + Math.PI * 1.2);
+          ctx.stroke();
+        }
+
+        // Compact HP bar when damaged
+        if (e.hp < e.maxHp) {
+          const bw = e.r * 2.1;
+          const bx = x - bw * 0.5, by = y - e.r - 9;
+          ctx.fillStyle = 'rgba(0,0,0,0.65)';
+          ctx.fillRect(bx, by, bw, 4);
+          ctx.fillStyle = e.color;
+          ctx.fillRect(bx, by, bw * clamp(e.hp / e.maxHp, 0, 1), 4);
+        }
+      }
+    }
+
+    drawPlayer(ctx, state, alpha) {
+      const p = state.player;
+      if (state.mode === 'gameover') return;
+      const x = lerp(p.prevX, p.x, alpha);
+      const y = lerp(p.prevY, p.y, alpha);
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Diegetic energy ring
+      const enFrac = clamp(p.energy / p.maxEnergy, 0, 1);
+      ctx.strokeStyle = 'rgba(56, 242, 255, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r + 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#38f2ff';
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r + 7, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * enFrac);
+      ctx.stroke();
+
+      // Chassis chevron
+      ctx.rotate(p.angle);
+      const blink = p.invuln > 0 && Math.floor(state.time * 24) % 2 === 0;
+      ctx.fillStyle = p.flash > 0 ? '#ff2a6d' : (p.dashTimer > 0 ? '#a8fbff' : '#0b1426');
+      ctx.strokeStyle = blink ? '#ffffff' : (p.dashTimer > 0 ? '#ffffff' : '#38f2ff');
+      ctx.lineWidth = 2.4;
+
+      ctx.beginPath();
+      ctx.moveTo(p.r + 5, 0);
+      ctx.lineTo(-p.r, p.r * 0.85);
+      ctx.lineTo(-p.r * 0.45, 0);
+      ctx.lineTo(-p.r, -p.r * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Aim cannon accent
+      ctx.fillStyle = '#ff6b2b';
+      ctx.fillRect(2, -2, 10, 4);
+      ctx.restore();
+    }
+
+    drawProjectiles(ctx, state, alpha) {
+      for (const pr of state.projectiles) {
+        const x = lerp(pr.prevX, pr.x, alpha);
+        const y = lerp(pr.prevY, pr.y, alpha);
+        ctx.save();
+        if (pr.kind === 'arc') {
+          ctx.strokeStyle = '#38f2ff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(pr.prevX, pr.prevY);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(x, y, pr.r * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (pr.kind === 'coolant_orb') {
+          ctx.fillStyle = 'rgba(78, 168, 255, 0.85)';
+          ctx.strokeStyle = '#d4f1ff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(x, y, pr.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = pr.kind === 'prism_orb' ? '#d8a6ff' : '#ff2a6d';
+          ctx.beginPath();
+          ctx.arc(x, y, pr.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    drawAdditiveFX(ctx, state) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      // Shockwaves
+      for (const sw of state.shockwaves) {
+        const a = clamp(sw.life / sw.maxLife, 0, 1);
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = a * 0.85;
+        ctx.lineWidth = sw.width * a;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Dynamic jagged lightning arcs
+      for (const arc of state.lightningArcs) {
+        const a = clamp(arc.life / arc.maxLife, 0, 1);
+        ctx.strokeStyle = arc.color;
+        ctx.globalAlpha = a;
+        ctx.lineWidth = 2.6 * a;
+        const mx = (arc.x1 + arc.x2) * 0.5 + (Math.random() - 0.5) * 14;
+        const my = (arc.y1 + arc.y2) * 0.5 + (Math.random() - 0.5) * 14;
+        ctx.beginPath();
+        ctx.moveTo(arc.x1, arc.y1);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(arc.x2, arc.y2);
+        ctx.stroke();
+      }
+
+      // Particles
+      for (const pt of state.particles) {
+        const a = clamp(pt.life / pt.maxLife, 0, 1);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size * (0.4 + 0.6 * a), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    drawFloatingTexts(ctx, state) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      for (const ft of state.floatingTexts) {
+        const a = clamp(ft.life / ft.maxLife, 0, 1);
+        ctx.globalAlpha = a;
+        ctx.font = `700 ${ft.size}px ui-monospace, monospace`;
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.restore();
+    }
+
+    drawTacticalOverlay(ctx, state) {
+      const p = state.player;
+      const m = state.mouse;
+      ctx.save();
+
+      // Subtle violet tactical tint
+      ctx.fillStyle = 'rgba(20, 10, 42, 0.24)';
+      ctx.fillRect(0, 0, CONFIG.WORLD_W, CONFIG.WORLD_H);
+
+      // Aim trajectory preview raycast
+      const ang = Math.atan2(m.y - p.y, m.x - p.x);
+      ctx.strokeStyle = 'rgba(56, 242, 255, 0.65)';
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + Math.cos(ang) * 320, p.y + Math.sin(ang) * 320);
+      ctx.stroke();
+
+      // Thermal cone preview
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255, 107, 43, 0.11)';
+      ctx.strokeStyle = 'rgba(255, 107, 43, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.arc(p.x, p.y, 175, ang - 0.58, ang + 0.58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Hover Tile Telemetry Inspector
+      const { c, r } = worldToTile(m.x, m.y);
+      const idx = tileIdx(c, r);
+      const g = state.grid;
+      ctx.strokeStyle = '#d8a6ff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(c * CONFIG.TILE, r * CONFIG.TILE, CONFIG.TILE, CONFIG.TILE);
+
+      const h = Math.round(g.heat[idx]);
+      const w = Math.round(g.wet[idx]);
+      const ch = Math.round(g.charge[idx]);
+      const typeName = ['FLOOR', 'WALL', 'CONDUIT', 'CRACKED'][g.type[idx]];
+      const boxW = 196, boxH = 54;
+      const bx = clamp(m.x + 16, 10, CONFIG.WORLD_W - boxW - 10);
+      const by = clamp(m.y - 64, 10, CONFIG.WORLD_H - boxH - 10);
+
+      ctx.fillStyle = 'rgba(8, 12, 24, 0.92)';
+      ctx.strokeStyle = 'rgba(185, 103, 255, 0.65)';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      ctx.font = '700 11px ui-monospace, monospace';
+      ctx.fillStyle = '#e6f4ff';
+      ctx.fillText(`CELL [${c},${r}] ${typeName}`, bx + 8, by + 16);
+      ctx.fillStyle = '#ff9c6e';
+      ctx.fillText(`热:${h}`, bx + 8, by + 33);
+      ctx.fillStyle = '#38f2ff';
+      ctx.fillText(`液:${w}`, bx + 62, by + 33);
+      ctx.fillStyle = '#d8a6ff';
+      ctx.fillText(`电:${ch}`, bx + 116, by + 33);
+
+      let hint = '状态: 稳定';
+      if (g.type[idx] === CONFIG.TILE_CONDUIT || w >= CONFIG.CONDUCTION_WET_THRESH) hint = '⚡ 可传导高压连锁电弧';
+      if (h >= 30 && w >= 18) hint = '💨 临近水热相变气爆阈值!';
+      ctx.fillStyle = '#a8c2dc';
+      ctx.font = '10px ui-monospace, monospace';
+      ctx.fillText(hint, bx + 8, by + 47);
+
+      ctx.restore();
+    }
+  }
+
+  /* ============================================================================
+   * 6. GAME CONTROLLER, INPUT DEFENSE & UI SYNCHRONIZATION
+   * ========================================================================== */
+  const canvas = document.getElementById('gameCanvas');
+  const audio = new AudioEngine();
+  const renderer = new Renderer(canvas);
+  let state = createInitialState();
+  let sim = null;
+
+  // DOM Cache
+  const el = {
+    hpBar: document.getElementById('hpBar'),
+    enBar: document.getElementById('enBar'),
+    hpText: document.getElementById('hpText'),
+    enText: document.getElementById('enText'),
+    sectorText: document.getElementById('sectorText'),
+    enemyText: document.getElementById('enemyText'),
+    comboBadge: document.getElementById('comboBadge'),
+    scoreText: document.getElementById('scoreText'),
+    btnPause: document.getElementById('btnPause'),
+    btnMute: document.getElementById('btnMute'),
+    btnRestart: document.getElementById('btnRestart'),
+    pauseBanner: document.getElementById('pauseBanner'),
+    titleOverlay: document.getElementById('titleOverlay'),
+    upgradeOverlay: document.getElementById('upgradeOverlay'),
+    upgradeGrid: document.getElementById('upgradeGrid'),
+    gameOverOverlay: document.getElementById('gameOverOverlay'),
+    deathReason: document.getElementById('deathReason'),
+    finalScore: document.getElementById('finalScore'),
+    finalSector: document.getElementById('finalSector'),
+    bestScore: document.getElementById('bestScore'),
+    btnStart: document.getElementById('btnStart'),
+    btnRetry: document.getElementById('btnRetry')
+  };
+
+  function getBestScore() {
+    try { return Number(localStorage.getItem('volt_pyre_best') || 0); } catch { return 0; }
+  }
+  function saveBestScore(val) {
+    try {
+      const prev = getBestScore();
+      if (val > prev) localStorage.setItem('volt_pyre_best', String(val));
+    } catch {}
+  }
+
+  function showUpgradeScreen() {
+    el.upgradeGrid.innerHTML = '';
+    const shuffled = UPGRADES.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    for (const u of shuffled) {
+      const curLvl = state.upgrades[u.id] || 0;
+      const btn = document.createElement('button');
+      btn.className = 'upgrade-card';
+      btn.innerHTML = `
+        <span class="lvl">PROTOCOL LV.${curLvl + 1}</span>
+        <h3>${u.name}</h3>
+        <p>${u.desc}</p>
+      `;
+      btn.onclick = () => {
+        audio.unlock();
+        audio.playPortal();
+        state.upgrades[u.id] = curLvl + 1;
+        if (u.id === 'plating') {
+          state.player.maxHp += 25;
+          state.player.hp = Math.min(state.player.maxHp, state.player.hp + 25);
+        }
+        state.sector++;
+        state.mode = 'playing';
+        state.tacticalPause = false;
+        el.upgradeOverlay.classList.add('hidden');
+        generateSector(state);
+      };
+      el.upgradeGrid.appendChild(btn);
+    }
+    el.upgradeOverlay.classList.remove('hidden');
+  }
+
+  function showGameOverScreen() {
+    saveBestScore(state.score);
+    el.deathReason.textContent = `熔毁原因：${state.deathReason} | 蒸汽爆破 ${state.stats.steamBlasts} 次 · 连锁电弧 ${state.stats.chains} 次 · 动能撞击 ${state.stats.slams} 次`;
+    el.finalScore.textContent = state.score;
+    el.finalSector.textContent = String(state.sector).padStart(2, '0');
+    el.bestScore.textContent = Math.max(getBestScore(), state.score);
+    el.gameOverOverlay.classList.remove('hidden');
+  }
+
+  function startNewRun() {
+    audio.unlock();
+    state = createInitialState();
+    state.mode = 'playing';
+    sim = new Simulation(state, audio, showUpgradeScreen, showGameOverScreen);
+    generateSector(state);
+    el.titleOverlay.classList.add('hidden');
+    el.upgradeOverlay.classList.add('hidden');
+    el.gameOverOverlay.classList.add('hidden');
+    syncHUD();
+  }
+
+  function toggleTacticalPause() {
+    if (state.mode !== 'playing' || state.systemPaused) return;
+    audio.unlock();
+    state.tacticalPause = !state.tacticalPause;
+    audio.playPause(state.tacticalPause);
+  }
+
+  // Initialize title background preview state
+  sim = new Simulation(state, audio, showUpgradeScreen, showGameOverScreen);
+  generateSector(state);
+
+  /* --- Input Listeners & Edge-Case Protection --- */
+  window.addEventListener('resize', () => renderer.resize());
+
+  // Blur / Visibility protection: prevents stuck keys & unfair deaths when tabbing away
+  const handleBlur = () => {
+    if (sim) sim.keys.clear();
+    if (state.mode === 'playing') {
+      state.tacticalPause = true;
+    }
+  };
+  window.addEventListener('blur', handleBlur);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) handleBlur();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      e.preventDefault();
+    }
+    if (e.repeat) return;
+
+    if (e.code === 'KeyM') {
+      audio.setMuted(!audio.muted);
+      el.btnMute.textContent = audio.muted ? '音效:关' : '音效:开';
+      return;
+    }
+    if (e.code === 'KeyR' && (state.mode === 'playing' || state.mode === 'gameover')) {
+      startNewRun();
+      return;
+    }
+    if (state.mode !== 'playing') return;
+
+    audio.unlock();
+    sim.keys.add(e.code);
+
+    if (e.code === 'Space') toggleTacticalPause();
+    else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') sim.triggerCryoDash();
+    else if (e.code === 'KeyE') sim.fireThermalPulse();
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (sim) sim.keys.delete(e.code);
+  });
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  canvas.addEventListener('mousemove', (e) => {
+    const pos = renderer.clientToWorld(e.clientX, e.clientY);
+    state.mouse.x = pos.x;
+    state.mouse.y = pos.y;
+    state.mouse.inside = true;
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (state.mode !== 'playing') return;
+    audio.unlock();
+    const pos = renderer.clientToWorld(e.clientX, e.clientY);
+    state.mouse.x = pos.x;
+    state.mouse.y = pos.y;
+    if (e.button === 0) sim.fireArcBolt();
+    else if (e.button === 2) sim.fireThermalPulse();
+  });
+
+  el.btnStart.onclick = startNewRun;
+  el.btnRetry.onclick = startNewRun;
+  el.btnRestart.onclick = startNewRun;
+  el.btnPause.onclick = toggleTacticalPause;
+  el.btnMute.onclick = () => {
+    audio.unlock();
+    audio.setMuted(!audio.muted);
+    el.btnMute.textContent = audio.muted ? '音效:关' : '音效:开';
+  };
+
+  let lastComboStr = '';
+  function syncHUD() {
+    const p = state.player;
+    el.hpBar.style.width = `${clamp(p.hp / p.maxHp * 100, 0, 100)}%`;
+    el.enBar.style.width = `${clamp(p.energy / p.maxEnergy * 100, 0, 100)}%`;
+    el.hpText.textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+    el.enText.textContent = `${Math.floor(p.energy)}/${p.maxEnergy}`;
+    el.sectorText.textContent = String(state.sector).padStart(2, '0');
+    el.enemyText.textContent = String(state.enemies.length);
+    el.scoreText.textContent = String(state.score);
+
+    const cStr = `x${state.combo.toFixed(1)}`;
+    if (cStr !== lastComboStr) {
+      el.comboBadge.textContent = cStr;
+      el.comboBadge.style.transform = 'scale(1.25)';
+      setTimeout(() => { el.comboBadge.style.transform = 'scale(1)'; }, 90);
+      lastComboStr = cStr;
+    }
+
+    el.btnPause.classList.toggle('active', state.tacticalPause);
+    el.pauseBanner.classList.toggle('show', state.tacticalPause && state.mode === 'playing');
+  }
+
+  /* --- Main Fixed-Timestep Loop --- */
+  let lastTs = performance.now();
+  let accumulator = 0;
+
+  function loop(ts) {
+    const rawDt = Math.min(CONFIG.MAX_ACCUM, Math.max(0, (ts - lastTs) / 1000));
+    lastTs = ts;
+
+    if (state.mode === 'playing' && !state.tacticalPause && !state.systemPaused) {
+      accumulator += rawDt;
+      while (accumulator >= CONFIG.FIXED_DT) {
+        sim.step(CONFIG.FIXED_DT);
+        accumulator -= CONFIG.FIXED_DT;
+      }
+    } else {
+      accumulator = 0;
+    }
+
+    const alpha = accumulator / CONFIG.FIXED_DT;
+    renderer.render(state, alpha);
+    syncHUD();
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
